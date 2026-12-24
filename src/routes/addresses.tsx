@@ -8,7 +8,8 @@ import { Container } from "@/components/common/Reveal";
 import { AddressCard, AddressForm } from "@/components/common/AddressForm";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { useAddresses, useSession, type Address } from "@/store";
+import { useSession, type Address } from "@/store";
+import { useAddressMutations, useDbAddresses } from "@/lib/api/use-account-data";
 import { motion } from "framer-motion";
 
 export const Route = createFileRoute("/addresses")({
@@ -27,8 +28,20 @@ export const Route = createFileRoute("/addresses")({
 
 function AddressesPage() {
   const user = useSession((s) => s.user)!;
-  const list = useAddresses((s) => s.byUser[user.id] ?? EMPTY);
-  const { save, remove, setDefault } = useAddresses();
+  const { data } = useDbAddresses(Boolean(user));
+  const { createAddress, updateAddress, setDefaultAddress, deleteAddress } = useAddressMutations();
+  const list: Address[] = (data?.items ?? []).map((it) => ({
+    id: String(it.id),
+    name: it.name,
+    mobile: it.phone,
+    pincode: it.pincode,
+    address: it.line1,
+    locality: it.line2,
+    city: it.city,
+    state: it.state,
+    type: it.label === "Work" ? "Work" : "Home",
+    isDefault: it.isDefault,
+  }));
   const [editing, setEditing] = useState<Address | "new" | null>(null);
   
   return (
@@ -67,8 +80,34 @@ function AddressesPage() {
                   actions={
                     <div className="mt-4 flex flex-wrap gap-2 border-t pt-3 text-xs font-bold uppercase">
                       <button className="flex h-9 items-center gap-1.5 rounded-full border px-3 transition hover:border-premium hover:text-premium" onClick={() => setEditing(a)}><Pencil className="h-3.5 w-3.5" /> Edit</button>
-                      {!a.isDefault && <button className="flex h-9 items-center gap-1.5 rounded-full border px-3 transition hover:border-premium hover:text-premium" onClick={() => setDefault(user.id, a.id)}><Star className="h-3.5 w-3.5" /> Set default</button>}
-                      <button className="flex h-9 items-center gap-1.5 rounded-full border border-red-200 px-3 text-red-600 transition hover:bg-red-50" onClick={() => { remove(user.id, a.id); toast("Address deleted"); }}><Trash2 className="h-3.5 w-3.5" /> Delete</button>
+                      {!a.isDefault && (
+                        <button
+                          className="flex h-9 items-center gap-1.5 rounded-full border px-3 transition hover:border-premium hover:text-premium"
+                          onClick={async () => {
+                            try {
+                              await setDefaultAddress.mutateAsync(a.id);
+                              toast.success("Default address updated");
+                            } catch (e) {
+                              toast.error(e instanceof Error ? e.message : "Failed to update default address");
+                            }
+                          }}
+                        >
+                          <Star className="h-3.5 w-3.5" /> Set default
+                        </button>
+                      )}
+                      <button
+                        className="flex h-9 items-center gap-1.5 rounded-full border border-red-200 px-3 text-red-600 transition hover:bg-red-50"
+                        onClick={async () => {
+                          try {
+                            await deleteAddress.mutateAsync(a.id);
+                            toast.success("Address deleted");
+                          } catch (e) {
+                            toast.error(e instanceof Error ? e.message : "Failed to delete address");
+                          }
+                        }}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> Delete
+                      </button>
                     </div>
                   }
                 />
@@ -86,7 +125,30 @@ function AddressesPage() {
           <AddressForm
             initial={editing === "new" ? undefined : editing}
             onCancel={() => setEditing(null)}
-            onSave={(a) => { save(user.id, a); setEditing(null); toast.success("Address saved"); }}
+            onSave={async (a) => {
+              try {
+                const payload = {
+                  label: a.type,
+                  name: a.name,
+                  phone: a.mobile,
+                  line1: a.address,
+                  line2: a.locality,
+                  city: a.city,
+                  state: a.state,
+                  pincode: a.pincode,
+                  isDefault: a.isDefault,
+                };
+                if (editing !== "new" && editing?.id) {
+                  await updateAddress.mutateAsync({ id: editing.id, patch: payload });
+                } else {
+                  await createAddress.mutateAsync(payload);
+                }
+                setEditing(null);
+                toast.success("Address saved");
+              } catch (e) {
+                toast.error(e instanceof Error ? e.message : "Failed to save address");
+              }
+            }}
           />
         )}
       </DialogContent>

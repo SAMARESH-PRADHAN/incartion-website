@@ -1,7 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SlidersHorizontal, ArrowUpDown, X, SearchX } from "lucide-react";
-import { products } from "@/data/products";
+import type { Product } from "@/data/products";
+import { useStoreProducts } from "@/lib/api/use-store-data";
+import { ErrorState } from "@/components/common/QueryState";
 import { categories, getCategory, getSubName } from "@/data/categories";
 import { ProductCard, ProductCardSkeleton } from "@/components/product/ProductCard";
 import { FilterSidebar, PRICE_MAX, PRICE_MIN, type Filters } from "@/components/product/FilterSidebar";
@@ -69,7 +71,12 @@ function ProductsPage() {
       resetScroll: false,
     });
   };
-  const results = useMemo(() => filterProducts(products, { ...f, sort }).filter((product) => !search.exclusive || product.isExclusive), [search]);
+  const { data: storeData, isLoading, isError, refetch } = useStoreProducts({ pageSize: "100" });
+  const liveProducts = (storeData?.items ?? []) as unknown as Product[];
+  const results = useMemo(
+    () => filterProducts(liveProducts, { ...f, sort }).filter((product) => !search.exclusive || product.isExclusive),
+    [liveProducts, search, f, sort],
+  );
   const [shown, setShown] = useState(PAGE);
   const [loading, setLoading] = useState(true);
   const [sheet, setSheet] = useState<"filter" | "sort" | null>(null);

@@ -3,7 +3,8 @@ import { Eye, Heart } from "lucide-react";
 import { toast } from "sonner";
 import type { Product } from "@/data/products";
 import { formatCount } from "@/data/products";
-import { useUI, useWishlist } from "@/store";
+import { useDbWishlist, useWishlistMutations } from "@/lib/api/use-account-data";
+import { useSession, useUI, useWishlist } from "@/store";
 import { inr } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 
@@ -19,8 +20,12 @@ export function Price({ p, size = "sm" }: { p: Pick<Product, "price" | "mrp" | "
 
 export function ProductCard({ p }: { p: Product }) {
   const hydrated = useUI((s) => s.hydrated);
-  const wished = useWishlist((s) => s.ids.includes(p.id));
-  const toggle = useWishlist((s) => s.toggle);
+  const user = useSession((s) => s.user);
+  const { data: dbWishlist } = useDbWishlist(Boolean(user));
+  const { addWishlistItem, removeWishlistItem } = useWishlistMutations();
+  const guestWished = useWishlist((s) => s.ids.includes(p.id));
+  const wished = user ? (dbWishlist?.ids ?? []).includes(String(p.id)) : guestWished;
+  const toggleGuest = useWishlist((s) => s.toggle);
   const setUI = useUI((s) => s.set);
   const on = hydrated && wished;
   return (
@@ -48,8 +53,20 @@ export function ProductCard({ p }: { p: Product }) {
         aria-label={on ? "Remove from wishlist" : "Add to wishlist"}
         aria-pressed={on}
         onClick={() => {
-          const added = toggle(p.id);
-          toast(added ? "Added to wishlist" : "Removed from wishlist");
+          if (user) {
+            if (wished) {
+              removeWishlistItem.mutate(String(p.id), {
+                onSuccess: () => toast("Removed from wishlist"),
+              });
+            } else {
+              addWishlistItem.mutate(String(p.id), {
+                onSuccess: () => toast.success("Added to wishlist"),
+              });
+            }
+          } else {
+            const added = toggleGuest(p.id);
+            toast(added ? "Added to wishlist" : "Removed from wishlist");
+          }
         }}
         className={cn(
           "absolute right-2 top-2 grid h-9 w-9 place-items-center rounded-full border border-border/70 bg-background/90 shadow-card backdrop-blur-sm transition hover:scale-105 lg:opacity-0 lg:group-hover:opacity-100",

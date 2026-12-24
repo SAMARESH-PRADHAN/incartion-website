@@ -15,6 +15,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { inr, PRINT_OPTIONS } from "@/lib/pricing";
 import { ORDER_STEPS, useCart, useOrders, useReviews, useSession, newId, type Order, type OrderItem } from "@/store";
+import { useDbOrders, useOrderMutations } from "@/lib/api/use-account-data";
 import { downloadInvoice } from "@/lib/invoice";
 import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
@@ -86,9 +87,59 @@ function ReviewDialog({ item, onClose, onDone }: { item: OrderItem; onClose: () 
   );
 }
 
+const STATUS_INDEX: Record<string, number> = {
+  "Order Placed": 0,
+  Confirmed: 1,
+  "In Production": 2,
+  "Quality Check": 3,
+  Dispatched: 4,
+  Delivered: 5,
+};
+
 function OrdersPage() {
   const user = useSession((s) => s.user)!;
-  const orders = useOrders((s) => s.byUser[user.id] ?? EMPTY);
+  const { data: dbOrders } = useDbOrders(Boolean(user));
+  const { cancelOrder } = useOrderMutations();
+  const orders: Order[] = (dbOrders?.items ?? []).map((row) => {
+    const r = row as Record<string, unknown>;
+    const addr = (r.shippingAddress ?? {}) as Record<string, unknown>;
+    const statusStr = String(r.status ?? "Order Placed");
+    return {
+      id: String(r.orderNumber ?? r.id),
+      createdAt: String(r.createdAt ?? new Date().toISOString()),
+      items: [],
+      address: {
+        id: String(r.id),
+        name: String(addr.name ?? r.customerName ?? ""),
+        mobile: String(addr.phone ?? r.customerPhone ?? ""),
+        pincode: String(addr.pincode ?? ""),
+        address: String(addr.line1 ?? ""),
+        locality: String(addr.line2 ?? ""),
+        city: String(addr.city ?? ""),
+        state: String(addr.state ?? ""),
+        type: "Home",
+        isDefault: false,
+      },
+      payment: { method: "Order", detail: statusStr },
+      bill: {
+        qty: 0,
+        subtotal: Number(r.subtotal ?? 0),
+        mrpTotal: Number(r.subtotal ?? 0),
+        couponDiscount: Number(r.couponDiscountAmount ?? 0),
+        taxable: Number(r.taxableAmount ?? 0),
+        gst: Number(r.gstAmount ?? 0),
+        delivery: 0,
+        printCharges: Number(r.printCostTotal ?? 0),
+        total: Number(r.totalAmount ?? 0),
+        saved: Number(r.couponDiscountAmount ?? 0),
+      },
+      coupon: r.couponCode ? String(r.couponCode) : null,
+      status: STATUS_INDEX[statusStr] ?? 0,
+      history: [String(r.createdAt ?? new Date().toISOString())],
+      cancelled: statusStr === "Cancelled",
+      reviewed: [],
+    };
+  });
   const update = useOrders((s) => s.update);
   const addToCart = useCart((s) => s.add);
   const navigate = useNavigate();
@@ -96,15 +147,7 @@ function OrdersPage() {
   const [review, setReview] = useState<{ order: string; item: OrderItem } | null>(null);
   const detail = orders.find((o) => o.id === open);
   const activeCount = orders.filter((o) => !o.cancelled && o.status < 5).length;
-const deliveredCount = orders.filter((o) => !o.cancelled && o.status === 5).length;
-
-  // Demo: auto-progress active orders every 20 seconds
-  useEffect(() => {
-    const t = setInterval(() => {
-      useOrders.getState().byUser[user.id]?.forEach((o) => { if (!o.cancelled && o.status < 5) update(user.id, o.id, advance); });
-    }, 20000);
-    return () => clearInterval(t);
-  }, [user.id]);
+  const deliveredCount = orders.filter((o) => !o.cancelled && o.status === 5).length;
 
   const reorder = (o: Order) => {
     o.items.forEach((i) => addToCart(i.productId, i.sizes, i.note, i.printOptions ?? ["none"], i.artwork ?? null));
@@ -208,9 +251,6 @@ const deliveredCount = orders.filter((o) => !o.cancelled && o.status === 5).leng
                     </Button>
                   )}
                   <Button size="sm" variant="outline" onClick={() => reorder(o)}><RotateCw /> Reorder</Button>
-                  {!o.cancelled && !delivered && (
-                    <Button size="sm" variant="ghost" className="text-muted-foreground" onClick={() => update(user.id, o.id, advance)}><FastForward /> Simulate next status</Button>
-                  )}
                 </div>
               </div>
             </motion.article>

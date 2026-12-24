@@ -447,9 +447,7 @@ function Home() {
           <SectionTitle eyebrow="@incartion" title="Shop the look" />
         </Reveal>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-          {[products[0], products[10], products[22], products[38], products[56], products[70]]
-            .filter(Boolean)
-            .map((p, k) => (
+          {products.slice(0, 6).map((p, k) => (
               <Link
                 key={p.id}
                 to="/product/$slug"

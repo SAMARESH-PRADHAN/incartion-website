@@ -19,7 +19,7 @@ export function ProductInfoQuick({ p, onClose }: { p: Product; onClose: () => vo
           {p.rating} <span className="text-rating">★</span> <span className="text-muted-foreground">| {formatCount(p.ratingCount)} ratings</span>
         </p>
         <div className="mt-4"><Price p={p} size="lg" /></div>
-        <p className="text-xs font-bold text-success">inclusive of all taxes · Bulk from {p.bulkPricing[3].price} / pc</p>
+        <p className="text-xs font-bold text-success">inclusive of all taxes · Bulk from {p.bulkPricing[p.bulkPricing.length - 1]?.price ?? p.price} / pc</p>
         <p className="mt-4 line-clamp-4 text-sm text-muted-foreground">{p.description}</p>
         <div className="mt-auto pt-6">
           <Button asChild className="w-full" onClick={onClose}>

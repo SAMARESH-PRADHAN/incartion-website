@@ -56,7 +56,7 @@ export const categories: Category[] = [
     tagline: "Built tough for the shop floor",
     image: industrial,
     subs: [
-      { slug: "dungaree", name: "Dungaree" },
+      { slug: "dungree", name: "Dungaree" },
       { slug: "shirt", name: "Shirt" },
       { slug: "trouser", name: "Trouser" },
       { slug: "safety-jacket", name: "Safety Jacket" },

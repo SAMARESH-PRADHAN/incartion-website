@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Stepper } from "@/components/common/Stepper";
 import { useCartSummary } from "@/lib/cart";
+import { useAddressMutations, useDbAddresses, useOrderMutations } from "@/lib/api/use-account-data";
+import { pendingPaymentGateway } from "@/lib/payment/gateway";
 import { inr, PRINT_OPTIONS } from "@/lib/pricing";
 import { useAddresses, useCart, useOrders, useSession, newId, type Order } from "@/store";
 import { cn } from "@/lib/utils";
@@ -81,8 +83,34 @@ const colors = ["#FF3F6C", "#FF905A", "#FFD23F", "#03A685", "#3B82F6", "#8B5CF6"
 
 function Checkout() {
   const user = useSession((s) => s.user)!;
-  const addresses = useAddresses((s) => s.byUser[user.id] ?? EMPTY);
-  const saveAddr = useAddresses((s) => s.save);
+  const { data: dbAddresses } = useDbAddresses(Boolean(user));
+  const { createAddress } = useAddressMutations();
+  const addresses = (dbAddresses?.items ?? []).map((it) => ({
+    id: String(it.id),
+    name: it.name,
+    mobile: it.phone,
+    pincode: it.pincode,
+    address: it.line1,
+    locality: it.line2,
+    city: it.city,
+    state: it.state,
+    type: (it.label === "Work" ? "Work" : "Home") as "Home" | "Work",
+    isDefault: it.isDefault,
+  }));
+  const saveAddr = async (_userId: string, a: Omit<(typeof addresses)[number], "id"> & { id?: string }) => {
+    const res = await createAddress.mutateAsync({
+      label: a.type,
+      name: a.name,
+      phone: a.mobile,
+      line1: a.address,
+      line2: a.locality,
+      city: a.city,
+      state: a.state,
+      pincode: a.pincode,
+      isDefault: a.isDefault,
+    });
+    return { ...a, id: String(res.item.id) };
+  };
   const placeOrder = useOrders((s) => s.place);
   const clearCart = useCart((s) => s.clear);
   const { lines, bill, code, couponRes } = useCartSummary();
@@ -123,21 +151,83 @@ function Checkout() {
     return "";
   };
 
-  const submit = () => {
+  const { createOrder } = useOrderMutations();
+
+  const submit = async () => {
     const e = validate();
     setErr(e);
     if (e) return;
     setState("processing");
-    setTimeout(() => {
-      const ok = m === "cod" || m === "invoice" || Math.random() < 0.85;
-      if (!ok) return setState("failed");
+    try {
+      await pendingPaymentGateway.initiate(m, bill.total);
       const address = addresses.find((a) => a.id === sel)!;
-      const now = new Date().toISOString();
-      const detail = m === "upi" ? pay.upi : m === "card" ? `•••• ${pay.card.replace(/\s/g, "").slice(-4)}` : m === "net" ? pay.bank : m === "wallet" ? pay.wallet : m === "invoice" ? pay.gstin || "Invoice requested" : "Pay on delivery";
+      const paymentMap: Record<M, "UPI" | "Bank Transfer" | "Card" | "Cheque" | "Cash"> = {
+        upi: "UPI",
+        card: "Card",
+        net: "Bank Transfer",
+        wallet: "UPI",
+        cod: "Cash",
+        invoice: "Bank Transfer",
+      };
+      const idempotencyKey =
+        typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `ord-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+      const res = await createOrder.mutateAsync({
+        idempotencyKey,
+        shippingAddress: {
+          name: address.name,
+          phone: address.mobile,
+          line1: address.address,
+          line2: address.locality,
+          city: address.city,
+          state: address.state,
+          pincode: address.pincode,
+        },
+        paymentMethod: paymentMap[m],
+        couponCode: couponRes?.ok && code ? code : undefined,
+        items: lines.map(({ item, p }) => ({
+          productId: p.id,
+          sizes: item.sizes,
+          printOptionIds: item.printOptions ?? ["none"],
+          note: item.note ?? "",
+        })),
+      });
+
+      const created = res.item as Record<string, unknown>;
+      const now = String(created.createdAt ?? new Date().toISOString());
+      const detail =
+        m === "upi"
+          ? pay.upi
+          : m === "card"
+            ? `•••• ${pay.card.replace(/\s/g, "").slice(-4)}`
+            : m === "net"
+              ? pay.bank
+              : m === "wallet"
+                ? pay.wallet
+                : m === "invoice"
+                  ? pay.gstin || "Invoice requested"
+                  : "Pay on delivery";
+
       const order: Order = {
-        id: "INC" + Date.now().toString().slice(-8),
+        id: String(created.orderNumber ?? created.id ?? "INC"),
         createdAt: now,
-        items: lines.map(({ item, p, line }) => ({ productId: p.id, name: p.name, image: p.images[0], slug: p.slug, sizes: item.sizes, qty: line.qty, unit: line.unit, subtotal: line.subtotal, gstRate: line.gstRate, note: item.note, printOptions: item.printOptions ?? ["none"], artwork: item.artwork ?? null, printCharges: line.printCharges })),
+        items: lines.map(({ item, p, line }) => ({
+          productId: p.id,
+          name: p.name,
+          image: p.images[0],
+          slug: p.slug,
+          sizes: item.sizes,
+          qty: line.qty,
+          unit: line.unit,
+          subtotal: line.subtotal,
+          gstRate: line.gstRate,
+          note: item.note,
+          printOptions: item.printOptions ?? ["none"],
+          artwork: item.artwork ?? null,
+          printCharges: line.printCharges,
+        })),
         address,
         payment: { method: methods.find((x) => x.id === m)!.l, detail },
         bill,
@@ -147,11 +237,13 @@ function Checkout() {
         cancelled: false,
         reviewed: [],
       };
-      placeOrder(user.id, order);
       clearCart();
       setState("idle");
       setDone(order);
-    }, 2400);
+    } catch (error) {
+      setState("idle");
+      toast.error(error instanceof Error ? error.message : "Failed to place order");
+    }
   };
 
   const summary = (

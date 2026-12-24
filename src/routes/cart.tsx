@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useCartSummary } from "@/lib/cart";
+import { useCartMutations } from "@/lib/api/use-account-data";
+import { useStoreCoupons } from "@/lib/api/use-store-data";
 import { activeCoupons, coupons } from "@/data/coupons";
 import { inr, PRINT_OPTIONS, printUnitCost, validateCoupon } from "@/lib/pricing";
 import { couponHeadline } from "@/components/common/CouponCard";
@@ -34,15 +36,21 @@ export const Route = createFileRoute("/cart")({
 
 function CartPage() {
   const { lines, bill, code, couponRes, orderCount } = useCartSummary();
-  const { update, remove, setCoupon } = useCart();
+  const { setCoupon } = useCart();
+  const { updateItem, removeItem } = useCartMutations();
+  const update = (key: string, patch: { sizes?: Record<string, number>; note?: string }) =>
+    updateItem.mutate({ id: key, ...patch });
+  const remove = (key: string) => removeItem.mutate(key);
   const toggleWish = useWishlist((s) => s.toggle);
   const [editing, setEditing] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const navigate = useNavigate();
 
+  const { data: couponsData } = useStoreCoupons();
+  const liveCoupons = couponsData?.items ?? [];
   const apply = (c: string) => {
-    const r = validateCoupon(coupons.find((x) => x.code === c.toUpperCase()), { subtotal: bill.subtotal, qty: bill.qty, orderCount });
+    const r = validateCoupon(liveCoupons.find((x) => x.code.toUpperCase() === c.toUpperCase()), { subtotal: bill.subtotal, qty: bill.qty, orderCount });
     if (r.ok) {
       setCoupon(c.toUpperCase());
       setMsg({ ok: true, t: `${c.toUpperCase()} applied! You saved ${inr(r.discount)}` });
@@ -126,7 +134,7 @@ function CartPage() {
             {code && couponRes && !couponRes.ok && <p className="mt-2 text-xs text-destructive">{couponRes.error} (removed from bill)</p>}
             {msg && !(code && couponRes?.ok) && <p className={cn("mt-2 text-xs", msg.ok ? "text-success" : "text-destructive")}>{msg.t}</p>}
             <div className="mt-3 space-y-2">
-              {activeCoupons().map((c) => {
+              {liveCoupons.map((c) => {
                 const r = validateCoupon(c, { subtotal: bill.subtotal, qty: bill.qty, orderCount });
                 return (
                   <button key={c.code} onClick={() => apply(c.code)} className={cn("w-full rounded-sm border border-dashed p-3 text-left transition hover:border-primary", code === c.code && "border-success bg-success/5")}>

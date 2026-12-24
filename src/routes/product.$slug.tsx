@@ -15,7 +15,9 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { toast } from "sonner";
-import { getProduct, getProductById, products, formatCount, type Product } from "@/data/products";
+import { products, formatCount, type Product } from "@/data/products";
+import { getStoreProductFn } from "@/lib/api/store.server";
+import { useCartMutations } from "@/lib/api/use-account-data";
 import { getCategory, getSubName } from "@/data/categories";
 import { QuantitySizeSelector } from "@/components/product/QuantitySizeSelector";
 import { BillRows } from "@/components/product/BillBox";
@@ -45,13 +47,16 @@ import { BadgeCheck, Receipt, Sparkles } from "lucide-react";
 
 
 export const Route = createFileRoute("/product/$slug")({
-  loader: ({ params }) => {
-    const p = getProduct(params.slug);
-    if (!p) throw notFound();
-    return { id: p.id };
+  loader: async ({ params }) => {
+    try {
+      const { item } = await getStoreProductFn({ data: params.slug });
+      return { id: item.id, product: item };
+    } catch {
+      throw notFound();
+    }
   },
   head: ({ loaderData }) => {
-    const p = loaderData ? getProductById(loaderData.id) : undefined;
+    const p = loaderData?.product;
     if (!p)
       return {
         meta: [
@@ -64,7 +69,7 @@ export const Route = createFileRoute("/product/$slug")({
           { name: "robots", content: "noindex" },
         ],
       };
-    const d = `${p.name} at ₹${p.price} (${p.discountPercent}% OFF). Bulk pricing from ₹${p.bulkPricing[3].price}/pc. Custom logo available.`;
+    const d = `${p.name} at ₹${p.price} (${p.discountPercent}% OFF). Bulk pricing from ₹${p.bulkPricing[p.bulkPricing.length - 1]?.price ?? p.price}/pc. Custom logo available.`;
     return {
       meta: [
         { title: `${p.name} — Incartion` },
@@ -244,8 +249,8 @@ const sizeChart = [
 const printGroups = ["DTF Print", "Sublimation Print", "Embroidery Print"];
 
 function ProductPage() {
-  const { id } = Route.useLoaderData();
-  const p = getProductById(id)!;
+  const { id, product } = Route.useLoaderData();
+  const p = product as unknown as Product;
   const cat = getCategory(p.category)!;
   const readymade = p.isExclusive;
   const [sizes, setSizes] = useState<SizeQty>({});
@@ -288,10 +293,11 @@ function ProductPage() {
   const recent = hydrated
     ? (recentIds
         .filter((x) => x !== p.id)
-        .map(getProductById)
+        .map((x) => products.find((item) => item.id === x))
         .filter(Boolean) as Product[])
     : [];
 
+  const { addItem } = useCartMutations();
   const add = () => {
     if (qty === 0) {
       toast.error("Please select quantity for at least one size");
@@ -302,11 +308,21 @@ function ProductPage() {
     const n = note;
     const options = [...selectedPrintOptions];
     const uploadedArtwork = artwork;
-    requireAuth(() => {
-      addToCart(p.id, s, n, options, uploadedArtwork);
-      toast.success(`${totalQty(s)} pcs added to bag`);
-      setUI({ miniCartOpen: true });
-      setSizes({});
+    requireAuth(async () => {
+      try {
+        await addItem.mutateAsync({
+          productId: p.id,
+          sizes: s,
+          note: n,
+          printOptions: options,
+          artwork: uploadedArtwork,
+        });
+        toast.success(`${totalQty(s)} pcs added to bag`);
+        setUI({ miniCartOpen: true });
+        setSizes({});
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Failed to add item to bag");
+      }
     });
   };
   const share = async () => {
@@ -750,8 +766,18 @@ const selectedLabels = PRINT_OPTIONS.filter((o) => o.id !== "none" && selectedPr
   <div className="pb-24 lg:pb-0">
     <Container className="py-4">
       <nav aria-label="Breadcrumb" className="truncate text-xs text-muted-foreground">
-        <Link to="/" className="hover:text-premium">Home</Link> / <Link to="/products" search={{ category: cat.slug }} className="hover:text-premium">{cat.name}</Link> /{" "}
-        <Link to="/products" search={{ category: cat.slug, sub: p.subCategory }} className="hover:text-premium">{getSubName(cat.slug, p.subCategory)}</Link> / <span className="font-bold text-foreground">{p.name}</span>
+        <Link to="/" className="hover:text-premium">Home</Link> /{" "}
+        {cat ? (
+          <>
+            <Link to="/products" search={{ category: cat.slug }} className="hover:text-premium">{cat.name}</Link> /{" "}
+            <Link to="/products" search={{ category: cat.slug, sub: p.subCategory }} className="hover:text-premium">{getSubName(cat.slug, p.subCategory)}</Link> /{" "}
+          </>
+        ) : (
+          <>
+            <Link to="/products" search={{ exclusive: true }} className="hover:text-premium">Exclusive</Link> /{" "}
+          </>
+        )}
+        <span className="font-bold text-foreground">{p.name}</span>
       </nav>
     </Container>
 
@@ -763,7 +789,7 @@ const selectedLabels = PRINT_OPTIONS.filter((o) => o.id !== "none" && selectedPr
       <div className="min-w-0 space-y-5">
         {/* Name, rating, description */}
         <motion.section {...fadeUp(0.05)}>
-          <p className="eyebrow flex items-center gap-2 text-premium"><span className="h-px w-8 bg-premium" /> {cat.name} · {getSubName(cat.slug, p.subCategory)}</p>
+          <p className="eyebrow flex items-center gap-2 text-premium"><span className="h-px w-8 bg-premium" /> {cat ? `${cat.name} · ${getSubName(cat.slug, p.subCategory)}` : "Incartion Exclusive"}</p>
           <h1 className="mt-2 text-2xl font-black leading-tight sm:text-3xl">{p.name}</h1>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <a href="#reviews" className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700">
@@ -1049,8 +1075,11 @@ const selectedLabels = PRINT_OPTIONS.filter((o) => o.id !== "none" && selectedPr
             </TabsList>
             <TabsContent value="overview" className="animate-in fade-in duration-300">
               <dl className="grid grid-cols-2 gap-3 py-3">
-                {Object.entries(p.overview).map(([k, v]) => (
-                  <div key={k} className="rounded-lg border bg-card p-3"><dt className="text-xs text-muted-foreground">{k}</dt><dd className="text-sm font-bold">{v}</dd></div>
+                {(Array.isArray(p.overview)
+                  ? (p.overview as { label: string; value: string }[]).map((o) => [o.label, o.value] as const)
+                  : Object.entries(p.overview ?? {})
+                ).map(([k, v]) => (
+                  <div key={k} className="rounded-lg border bg-card p-3"><dt className="text-xs text-muted-foreground">{k}</dt><dd className="text-sm font-bold">{String(v)}</dd></div>
                 ))}
                 <div className="rounded-lg border bg-card p-3"><dt className="text-xs text-muted-foreground">Colours</dt><dd className="text-sm font-bold">{p.colors.join(", ")}</dd></div>
               </dl>
@@ -1059,7 +1088,7 @@ const selectedLabels = PRINT_OPTIONS.filter((o) => o.id !== "none" && selectedPr
               <ul className="space-y-2 py-3">{p.washCare.map((w) => <li key={w} className="flex gap-2 text-sm"><BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-premium" />{w}</li>)}</ul>
             </TabsContent>
             <TabsContent value="design" className="animate-in fade-in duration-300">
-              <ul className="space-y-2 py-3">{p.designGuideline.map((w) => <li key={w} className="flex gap-2 text-sm"><BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-premium" />{w}</li>)}</ul>
+              <ul className="space-y-2 py-3">{(p.designGuideline ?? (p as unknown as { designGuidelines?: string[] }).designGuidelines ?? []).map((w) => <li key={w} className="flex gap-2 text-sm"><BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-premium" />{w}</li>)}</ul>
             </TabsContent>
           </Tabs>
         </motion.div>
