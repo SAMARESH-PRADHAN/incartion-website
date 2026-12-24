@@ -3,8 +3,10 @@ import { Heart, X } from "lucide-react";
 import { Container } from "@/components/common/Reveal";
 import { ProductCard, ProductCardSkeleton } from "@/components/product/ProductCard";
 import { Button } from "@/components/ui/button";
-import { getProductById, type Product } from "@/data/products";
-import { useUI, useWishlist } from "@/store";
+import type { Product } from "@/data/products";
+import { useDbWishlist, useWishlistMutations } from "@/lib/api/use-account-data";
+import { useStoreProducts } from "@/lib/api/use-store-data";
+import { useSession, useUI, useWishlist } from "@/store";
 
 export const Route = createFileRoute("/wishlist")({
   head: () => ({
@@ -22,9 +24,21 @@ export const Route = createFileRoute("/wishlist")({
 
 function WishlistPage() {
   const hydrated = useUI((s) => s.hydrated);
-  const ids = useWishlist((s) => s.ids);
-  const remove = useWishlist((s) => s.remove);
-  const items = ids.map(getProductById).filter(Boolean) as Product[];
+  const user = useSession((s) => s.user);
+  const guestIds = useWishlist((s) => s.ids);
+  const removeGuest = useWishlist((s) => s.remove);
+  const { data: dbWishlist } = useDbWishlist(Boolean(user));
+  const { removeWishlistItem } = useWishlistMutations();
+  const { data: productsData } = useStoreProducts({ pageSize: "100" });
+
+  const ids = user ? (dbWishlist?.ids ?? []) : guestIds;
+  const liveProducts = (productsData?.items ?? []) as unknown as Product[];
+  const productMap = new Map(liveProducts.map((p) => [String(p.id), p]));
+  const items = ids.map((id) => productMap.get(String(id))).filter(Boolean) as Product[];
+  const remove = (id: string) => {
+    if (user) removeWishlistItem.mutate(id);
+    else removeGuest(id);
+  };
   return (
     <Container className="py-6">
       <h1 className="mb-5 text-xl font-black">My Wishlist {hydrated && <span className="font-normal text-muted-foreground">{items.length} items</span>}</h1>

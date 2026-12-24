@@ -1,25 +1,49 @@
 import { useMemo } from "react";
-import { getProductById, type Product } from "@/data/products";
-import { coupons } from "@/data/coupons";
+import type { Product } from "@/data/products";
+import { useDbCart } from "@/lib/api/use-account-data";
+import { useStoreCoupons, useStoreProducts } from "@/lib/api/use-store-data";
 import { cartBill, lineBill, printUnitCost, validateCoupon, type Line } from "@/lib/pricing";
 import { useCart, useOrders, useSession, type CartItem } from "@/store";
 
 export type CartLine = { item: CartItem; p: Product; line: Line };
 
 export function useCartSummary() {
-  const items = useCart((s) => s.items);
-  const code = useCart((s) => s.coupon);
   const user = useSession((s) => s.user);
+  const code = useCart((s) => s.coupon);
   const orderCount = useOrders((s) => (user ? (s.byUser[user.id] ?? []).length : 0));
+
+  const { data: dbCartData, isLoading: cartLoading } = useDbCart(Boolean(user));
+  const { data: productsData, isLoading: productsLoading } = useStoreProducts({ pageSize: "100" });
+  const { data: couponsData } = useStoreCoupons();
+
   return useMemo(() => {
-    const lines: CartLine[] = items
-      .map((item) => ({ item, p: getProductById(item.productId)! }))
-      .filter((x) => x.p)
+    const dbItems: CartItem[] = (dbCartData?.items ?? []).map((it) => ({
+      key: String(it.id),
+      productId: String(it.productId),
+      sizes: it.sizes ?? {},
+      note: it.note ?? "",
+      printOptions: it.printOptions ?? ["none"],
+      artwork: it.artwork ?? null,
+    }));
+
+    const liveProducts = (productsData?.items ?? []) as unknown as Product[];
+    const productMap = new Map(liveProducts.map((p) => [String(p.id), p]));
+    const liveCoupons = couponsData?.items ?? [];
+
+    const lines: CartLine[] = dbItems
+      .map((item) => ({ item, p: productMap.get(String(item.productId))! }))
+      .filter((x) => Boolean(x.p))
       .map((x) => ({ ...x, line: lineBill(x.p, x.item.sizes, printUnitCost(x.item.printOptions ?? ["none"])) }))
       .filter((x) => x.line.qty > 0);
+
     const base = cartBill(lines.map((l) => l.line));
-    const cRes = code ? validateCoupon(coupons.find((c) => c.code === code), { subtotal: base.subtotal, qty: base.qty, orderCount }) : null;
+    const cRes = code
+      ? validateCoupon(
+          liveCoupons.find((c) => c.code.toUpperCase() === code.toUpperCase()),
+          { subtotal: base.subtotal, qty: base.qty, orderCount },
+        )
+      : null;
     const bill = cartBill(lines.map((l) => l.line), cRes?.ok ? cRes.discount : 0);
-    return { lines, bill, code, couponRes: cRes, orderCount };
-  }, [items, code, orderCount]);
+    return { lines, bill, code, couponRes: cRes, orderCount, isLoading: cartLoading || productsLoading };
+  }, [dbCartData, productsData, couponsData, code, orderCount, cartLoading, productsLoading]);
 }
