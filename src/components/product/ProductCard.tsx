@@ -43,9 +43,9 @@ export function ProductCard({ p }: { p: Product }) {
             </span>
           )}
         </div>
-        <div className="px-2.5 pb-3 pt-2">
-          <p className="truncate text-sm font-black">INCARTION</p>
-          <p className="truncate text-xs text-muted-foreground sm:text-sm">{p.name}</p>
+               <div className="px-2.5 pb-3 pt-2">
+          <p className="truncate text-sm font-black">{p.name}</p>
+          <p className="truncate text-xs text-muted-foreground">{p.description}</p>
           <div className="mt-1"><Price p={p} /></div>
         </div>
       </Link>

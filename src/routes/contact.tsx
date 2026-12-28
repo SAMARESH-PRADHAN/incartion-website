@@ -45,8 +45,10 @@ function Contact() {
     if (f.message.trim().length < 10) er.message = "Message should be at least 10 characters";
     setErr(er);
     if (Object.keys(er).length) return;
-    add(f);
-    toast.success("Message sent!", { description: "We'll get back to you within one working day." });
+      add(f);
+    const msg = `Hello Incartion,\nName: ${f.name}\nEmail: ${f.email}\nPhone: ${f.phone || "N/A"}\nSubject: ${f.subject || "General"}\nMessage: ${f.message}`;
+    window.open(`https://wa.me/919348921991?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
+    toast.success("Opening WhatsApp…");
     setF({ name: "", email: "", phone: "", subject: "", message: "" });
   };
   const inp = (k: keyof typeof f, ph: string, extra?: React.InputHTMLAttributes<HTMLInputElement>) => (
@@ -73,9 +75,9 @@ function Contact() {
         </form>
         <div className="space-y-4">
           {[
-            [MapPin, "Visit us", "Plot 42, Chandaka Industrial Estate, Patia, Bhubaneswar, Odisha 751024"],
-            [Phone, "Call", "+91 98610 00000"],
-            [Mail, "Email", "hello@incartion.in"],
+            [MapPin, "Visit us", "Plot No. 192/944 (A), Ananta Vihar, Pokhariput, Bhubaneswar, Odisha – 751020"],
+            [Phone, "Call", "+91 93489 21991"],
+            [Mail, "Email", "aseluspvtltd@gmail.com"],
             [Clock, "Working hours", "Mon – Sat: 9:30 AM – 7:00 PM"],
           ].map(([I, t, d]) => {
             const Icon = I as typeof MapPin;
@@ -91,11 +93,12 @@ function Contact() {
       <div className="mt-8 overflow-hidden rounded-md border">
         <iframe
           title="Incartion location in Bhubaneswar"
-          src="https://www.google.com/maps?q=Bhubaneswar,Odisha&output=embed"
+          src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3743.438939404413!2d85.8050011!3d20.240622799999997!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3a19a700e3aaaaab%3A0x67e53e369e22813e!2sAselus%20Enterprises%20Pvt%20Ltd!5e0!3m2!1sen!2sin!4v1798324270512!5m2!1sen!2sin"
           className="h-80 w-full"
           loading="lazy"
           referrerPolicy="no-referrer-when-downgrade"
         />
+        {/* <iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3743.438939404413!2d85.8050011!3d20.240622799999997!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3a19a700e3aaaaab%3A0x67e53e369e22813e!2sAselus%20Enterprises%20Pvt%20Ltd!5e0!3m2!1sen!2sin!4v1798324270512!5m2!1sen!2sin" width="600" height="450" style={{ border: 0 }} allowfullscreen="" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe> */}
       </div>
       <div className="mt-10 max-w-3xl">
         <h2 className="mb-3 text-xl font-black">Frequently asked questions</h2>

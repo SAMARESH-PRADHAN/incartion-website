@@ -26,6 +26,15 @@ export const loginCustomerFn = createServerFn({ method: "POST" })
     });
   });
 
+  export const googleLoginCustomerFn = createServerFn({ method: "POST" })
+  .inputValidator((data: { credential: string }) => data)
+  .handler(async ({ data }) => {
+    return serverApiFetch<{ customer: StoreCustomer }>("/api/v1/store/auth/google", {
+      method: "POST",
+      body: data,
+    });
+  });
+  
 export const logoutCustomerFn = createServerFn({ method: "POST" }).handler(async () => {
   return serverApiFetch<{ ok: boolean }>("/api/v1/store/auth/logout", { method: "POST" });
 });

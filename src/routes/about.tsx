@@ -9,6 +9,10 @@ import bulk from "@/assets/hero-bulk.jpg";
 import fabric from "@/assets/p-fabric.jpg";
 import corporate from "@/assets/hero-corporate.jpg";
 import industrial from "@/assets/cat-industrial.jpg";
+import factory1 from "@/assets/aselus-about.webp";
+import factory2 from "@/assets/wo-1.avif";
+import factory3 from "@/assets/wo-3.avif";
+import factory4 from "@/assets/wo-4.avif";
 
 export const Route = createFileRoute("/about")({
   head: () => ({
@@ -114,7 +118,7 @@ function About() {
         <div>
           <SectionTitle eyebrow="Bhubaneswar" title="Our factory" />
           <div className="grid grid-cols-2 gap-2">
-            {[fabric, industrial, corporate, bulk].map((src, i) => <img key={i} src={src} alt="Incartion facility" loading="lazy" className="aspect-square w-full rounded-sm object-cover" />)}
+            {[factory1, factory2, factory3, factory4].map((src, i) => <img key={i} src={src} alt="Incartion facility" loading="lazy" className="aspect-square w-full rounded-sm object-cover" />)}
           </div>
         </div>
       </Container>

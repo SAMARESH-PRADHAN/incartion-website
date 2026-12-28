@@ -23,10 +23,10 @@ export const PRINT_OPTIONS: PrintOption[] = [
   { id: "embroidery-chest-logo", group: "Embroidery Print", label: "Chest Logo (1–3 thread colors)", unitPrice: 20 },
 ];
 
-export function printUnitCost(optionIds: string[]) {
+export function printUnitCost(optionIds: string[], availableOptions: PrintOption[] = PRINT_OPTIONS) {
   if (optionIds.includes("none")) return 0;
   const selected = new Set(optionIds);
-  return PRINT_OPTIONS.reduce((total, option) => total + (selected.has(option.id) ? option.unitPrice : 0), 0);
+  return availableOptions.reduce((total, option) => total + (selected.has(option.id) ? option.unitPrice : 0), 0);
 }
 
 export const inr = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");

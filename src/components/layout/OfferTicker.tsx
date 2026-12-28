@@ -1,4 +1,4 @@
-import { activeCoupons } from "@/data/coupons";
+import { useStoreCoupons } from "@/lib/api/use-store-data";
 import { toast } from "sonner";
 import { Tag, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -10,7 +10,9 @@ export function copyCode(code: string) {
 
 
 export function OfferTicker({ thin = false }: { thin?: boolean }) {
-  const list = activeCoupons();
+  const { data } = useStoreCoupons();
+  const list = data?.items ?? [];
+  if (list.length === 0) return null;
   const items = [...list, ...list];
   return (
     <div

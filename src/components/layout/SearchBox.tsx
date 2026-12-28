@@ -1,22 +1,19 @@
 import { useMemo, useState } from "react";
 import { useNavigate, Link } from "@tanstack/react-router";
 import { Search } from "lucide-react";
-import { products } from "@/data/products";
+import type { Product } from "@/data/products";
 import { categories } from "@/data/categories";
-
-export function searchProducts(q: string) {
-  const t = q.trim().toLowerCase();
-  if (!t) return [];
-  return products.filter((p) =>
-    [p.name, p.material, p.category, p.subCategory, ...p.tags].join(" ").toLowerCase().includes(t),
-  );
-}
+import { useStoreProducts } from "@/lib/api/use-store-data";
 
 export function SearchBox({ autoFocus, onDone }: { autoFocus?: boolean; onDone?: () => void }) {
   const [q, setQ] = useState("");
   const [focus, setFocus] = useState(false);
   const navigate = useNavigate();
-  const results = useMemo(() => searchProducts(q).slice(0, 6), [q]);
+  const { data } = useStoreProducts({ search: q.trim() || undefined, pageSize: "6" });
+  const results = useMemo(
+    () => (q.trim() ? ((data?.items ?? []) as unknown as Product[]).slice(0, 6) : []),
+    [q, data],
+  );
   const cats = useMemo(
     () => (q.trim() ? categories.filter((c) => c.name.toLowerCase().includes(q.trim().toLowerCase())) : []),
     [q],

@@ -3,19 +3,35 @@ import { BadgeCheck, Star } from "lucide-react";
 import { format } from "date-fns";
 import type { Product } from "@/data/products";
 import { formatCount } from "@/data/products";
-import { seedReviews } from "@/data/reviews";
-import { useReviews, useUI } from "@/store";
+import { useQuery } from "@tanstack/react-query";
+import { getProductReviewsFn } from "@/lib/api/engagement.server";
 import { Stars, SectionTitle } from "@/components/common/Reveal";
 import { motion } from "framer-motion";
 
 export function Reviews({ p }: { p: Product }) {
-  const hydrated = useUI((s) => s.hydrated);
-  const user = useReviews((s) => s.list);
+  const { data } = useQuery({
+    queryKey: ["product-reviews", p.id],
+    queryFn: () => getProductReviewsFn({ data: String(p.id) }),
+    staleTime: 30_000,
+  });
+  const typedData = data as { items?: Record<string, unknown>[]; total?: number } | undefined;
   const list = useMemo(
-    () => [...(hydrated ? user.filter((r) => r.productId === p.id) : []), ...seedReviews(p.id)],
-    [user, hydrated, p.id],
+    () =>
+      (typedData?.items ?? []).map((r) => ({
+        id: String(r.id),
+        productId: String(r.productId),
+        userName: String(r.customerName ?? "Customer"),
+        rating: Number(r.rating ?? 5),
+        title: String(r.title ?? ""),
+        text: String(r.comment ?? ""),
+        date: String(r.createdAt ?? new Date().toISOString()),
+        verified: true,
+        photo: undefined as string | undefined,
+      })),
+    [typedData],
   );
-  const total = p.ratingCount + list.length;
+  const total = typedData?.total ?? p.ratingCount;
+
   // Synthesised distribution from the product's average, plus actual submitted reviews
   const dist = useMemo(() => {
     const base = [5, 4, 3, 2, 1].map((s) => Math.max(0.02, 1 - Math.abs(s - p.rating) / 2.2));

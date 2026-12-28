@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { searchProducts } from "@/components/layout/SearchBox";
+import type { Product } from "@/data/products";
+import { useStoreProducts } from "@/lib/api/use-store-data";
 import { ProductCard } from "@/components/product/ProductCard";
 
 export const Route = createFileRoute("/search")({
@@ -10,7 +11,8 @@ export const Route = createFileRoute("/search")({
 
 function SearchPage() {
   const { q } = Route.useSearch();
-  const r = searchProducts(q);
+  const { data } = useStoreProducts({ search: q.trim() || undefined, pageSize: "24" });
+  const r = q.trim() ? ((data?.items ?? []) as unknown as Product[]) : [];
   return (
     <div className="mx-auto max-w-[1536px] px-3 py-6 sm:px-6">
       <h1 className="text-lg font-black">Results for "{q}" <span className="font-normal text-muted-foreground">- {r.length} items</span></h1>

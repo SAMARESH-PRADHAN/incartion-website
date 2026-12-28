@@ -42,7 +42,9 @@ function CartPage() {
     updateItem.mutate({ id: key, ...patch });
   const remove = (key: string) => removeItem.mutate(key);
   const toggleWish = useWishlist((s) => s.toggle);
-  const [editing, setEditing] = useState<string | null>(null);
+const [editing, setEditing] = useState<string | null>(null);
+const [draftSizes, setDraftSizes] = useState<Record<string, number>>({});
+const [draftNote, setDraftNote] = useState("");
   const [input, setInput] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const navigate = useNavigate();
@@ -90,26 +92,47 @@ function CartPage() {
                       <span key={s} className="rounded-sm bg-secondary px-2 py-1 text-xs font-bold">{s}: {v}</span>
                     ))}
                   </div>
-                  <p className="mt-2 text-sm"><span className="font-black">{inr(line.subtotal + line.printCharges)}</span> <span className="text-xs text-muted-foreground line-through">{inr(line.mrpTotal)}</span> <span className="text-xs font-bold text-accent">{line.qty} pcs @ {inr(line.unit + printUnitCost(item.printOptions ?? ["none"]))}</span></p>
-                  {(item.printOptions ?? ["none"]).some((id) => id !== "none") && (
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Print: {(item.printOptions ?? []).filter((id) => id !== "none").map((id) => PRINT_OPTIONS.find((option) => option.id === id)?.label ?? id).join(", ")} · {inr(line.printCharges)}
-                    </p>
-                  )}
+                                    {(() => {
+                    const liveOpts = (p as unknown as { printOptions?: typeof PRINT_OPTIONS }).printOptions;
+                    const opts = liveOpts && liveOpts.length > 0 ? liveOpts : PRINT_OPTIONS;
+                    return (
+                      <>
+                        <p className="mt-2 text-sm"><span className="font-black">{inr(line.subtotal + line.printCharges)}</span> <span className="text-xs text-muted-foreground line-through">{inr(line.mrpTotal)}</span> <span className="text-xs font-bold text-accent">{line.qty} pcs @ {inr(line.unit + printUnitCost(item.printOptions ?? ["none"], opts))}</span></p>
+                        {(item.printOptions ?? ["none"]).some((id) => id !== "none") && (
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            Print: {(item.printOptions ?? []).filter((id) => id !== "none").map((id) => opts.find((option) => option.id === id)?.label ?? id).join(", ")} · {inr(line.printCharges)}
+                          </p>
+                        )}
+                      </>
+                    );
+                  })()}
                   {item.artwork && <p className="mt-1 truncate text-xs text-muted-foreground">Artwork: {item.artwork.name}</p>}
                   {item.note && editing !== item.key && <p className="mt-1 truncate text-xs text-muted-foreground">Note: {item.note}</p>}
                 </div>
               </div>
-              {editing === item.key && (
-                <div className="mt-4 space-y-3 border-t pt-4">
-                  <QuantitySizeSelector compact value={item.sizes} onChange={(sizes) => update(item.key, { sizes })} />
-                  <Textarea value={item.note} onChange={(e) => update(item.key, { note: e.target.value })} placeholder="Note for our team" />
-                </div>
-              )}
-              <div className="mt-3 grid grid-cols-3 border-t pt-2 text-xs font-bold uppercase">
-                <button onClick={() => setEditing(editing === item.key ? null : item.key)} className="flex h-10 items-center justify-center gap-1.5">
-                  {editing === item.key ? <><Check className="h-4 w-4" /> Done</> : <><Pencil className="h-4 w-4" /> Edit</>}
-                </button>
+                    {editing === item.key && (
+             <div className="mt-4 space-y-3 border-t pt-4">
+               <QuantitySizeSelector compact value={draftSizes} onChange={setDraftSizes} />
+               <Textarea value={draftNote} onChange={(e) => setDraftNote(e.target.value)} placeholder="Note for our team" />
+             </div>
+           )}
+           <div className="mt-3 grid grid-cols-3 border-t pt-2 text-xs font-bold uppercase">
+             <button
+               onClick={() => {
+                 if (editing === item.key) {
+                   update(item.key, { sizes: draftSizes, note: draftNote });
+                   setEditing(null);
+                   toast.success("Cart updated");
+                 } else {
+                   setDraftSizes({ ...item.sizes });
+                   setDraftNote(item.note ?? "");
+                   setEditing(item.key);
+                 }
+               }}
+               className="flex h-10 items-center justify-center gap-1.5"
+             >
+               {editing === item.key ? <><Check className="h-4 w-4" /> Done</> : <><Pencil className="h-4 w-4" /> Edit</>}
+             </button>
                 <button onClick={() => { remove(item.key); toast("Item removed"); }} className="flex h-10 items-center justify-center gap-1.5 border-x"><Trash2 className="h-4 w-4" /> Remove</button>
                 <button onClick={() => { if (!useWishlist.getState().ids.includes(p.id)) toggleWish(p.id); remove(item.key); toast("Moved to wishlist"); }} className="flex h-10 items-center justify-center gap-1.5"><Heart className="h-4 w-4" /> Wishlist</button>
               </div>
@@ -146,11 +169,48 @@ function CartPage() {
               })}
             </div>
           </div>
-          <div className="rounded-sm border p-4">
-            <p className="eyebrow mb-3">Price details ({bill.qty} pcs)</p>
-            <BillRows bill={bill} couponCode={code} />
-            <Button className="mt-4 hidden w-full lg:flex" onClick={() => navigate({ to: "/checkout" })}>Place order</Button>
-          </div>
+                   {(() => {
+            const itemsTotal = bill.subtotal + (bill.printCharges ?? 0);
+            const afterDiscount = Math.max(0, itemsTotal - bill.couponDiscount);
+            const gst5 = Math.round(afterDiscount * 0.05);
+            const finalAmount = afterDiscount + gst5;
+            return (
+              <div className="rounded-sm border p-4">
+                <p className="eyebrow mb-3">Price details ({lines.length} {lines.length === 1 ? "product" : "products"} · {bill.qty} pcs)</p>
+                <div className="divide-y divide-dashed divide-border text-sm">
+                  <div className="flex justify-between py-2.5">
+                    <span className="text-muted-foreground">Total Amount</span>
+                    <span className="font-medium">{inr(itemsTotal)}</span>
+                  </div>
+                  {bill.couponDiscount > 0 && (
+                    <>
+                      <div className="flex justify-between py-2.5">
+                        <span className="text-muted-foreground">Coupon Discount {code ? `(${code})` : ""}</span>
+                        <span className="font-bold text-emerald-600">-{inr(bill.couponDiscount)}</span>
+                      </div>
+                      <div className="flex justify-between py-2.5">
+                        <span className="text-muted-foreground">Total (After Discount)</span>
+                        <span className="font-medium">{inr(afterDiscount)}</span>
+                      </div>
+                    </>
+                  )}
+                  <div className="flex justify-between py-2.5">
+                    <span className="text-muted-foreground">GST (5%)</span>
+                    <span className="font-medium">{inr(gst5)}</span>
+                  </div>
+                  <div className="flex justify-between py-2.5">
+                    <span className="text-muted-foreground">Delivery Charge</span>
+                    <span className="font-bold text-emerald-600">FREE</span>
+                  </div>
+                </div>
+                <div className="mt-4 flex items-center justify-between rounded-xl bg-linear-to-r from-emerald-700 to-emerald-500 px-4 py-3.5 text-white shadow-lg shadow-emerald-600/25">
+                  <span className="text-sm font-bold uppercase tracking-wider">Final Amount</span>
+                  <span className="text-2xl font-black">{inr(finalAmount)}</span>
+                </div>
+                <Button className="mt-4 hidden w-full lg:flex" onClick={() => navigate({ to: "/checkout" })}>Place order</Button>
+              </div>
+            );
+          })()}
         </aside>
       </div>
       <div className="fixed inset-x-0 bottom-14 z-30 flex items-center gap-3 border-t bg-background p-3 lg:hidden">
