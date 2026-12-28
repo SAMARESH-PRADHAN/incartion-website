@@ -22,9 +22,9 @@ import { ProductRail } from "@/components/product/ProductRail";
 import { Container, Reveal, SectionTitle, Stars } from "@/components/common/Reveal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { activeCoupons } from "@/data/coupons";
-import { bestSellers, newArrivals, products } from "@/data/products";
+import type { Product } from "@/data/products";
 import { categories } from "@/data/categories";
+import { useStoreCoupons, useStoreProducts } from "@/lib/api/use-store-data";
 import { useUI } from "@/store";
 import bulk from "@/assets/hero-bulk.jpg";
 import fabric from "@/assets/p-fabric.jpg";
@@ -111,6 +111,12 @@ const clients = [
 
 function Home() {
   const setUI = useUI((s) => s.set);
+  const { data: couponsData } = useStoreCoupons();
+  const { data: bestData } = useStoreProducts({ sort: "rating", pageSize: "12" });
+  const { data: newData } = useStoreProducts({ sort: "newest", pageSize: "12" });
+  const liveCoupons = couponsData?.items ?? [];
+  const liveBestSellers = (bestData?.items ?? []) as unknown as Product[];
+  const liveNewArrivals = (newData?.items ?? []) as unknown as Product[];
   return (
     <div>
       <HeroSlider />
@@ -132,7 +138,7 @@ function Home() {
             <SectionTitle light eyebrow="Save more" title="Offers & coupons" />
           </Reveal>
           <div className="no-scrollbar -mx-3 flex snap-x gap-4 overflow-x-auto px-3 py-2">
-            {activeCoupons().map((c) => (
+            {liveCoupons.map((c) => (
               <CouponCard key={c.code} c={c} />
             ))}
           </div>
@@ -225,7 +231,7 @@ function Home() {
             }
           />
         </Reveal>
-        <ProductRail items={bestSellers} />
+        <ProductRail items={liveBestSellers} />
       </Container>
 
       <Container className="pb-12 sm:pb-16">
@@ -244,7 +250,7 @@ function Home() {
             }
           />
         </Reveal>
-        <ProductRail items={newArrivals} />
+       <ProductRail items={liveNewArrivals} />
       </Container>
 
       <section className="bg-secondary py-12 sm:py-16">
@@ -447,7 +453,7 @@ function Home() {
           <SectionTitle eyebrow="@incartion" title="Shop the look" />
         </Reveal>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-          {products.slice(0, 6).map((p, k) => (
+                   {liveNewArrivals.slice(0, 6).map((p, k) => (
               <Link
                 key={p.id}
                 to="/product/$slug"

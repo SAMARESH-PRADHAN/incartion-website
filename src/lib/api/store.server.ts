@@ -23,9 +23,9 @@ export interface StoreSettingsData {
 
 export interface StorePrintType {
   id: string;
-  name: string;
-  enabled: boolean;
-  pricePerPiece: number;
+  group: string;
+  label: string;
+  unitPrice: number;
 }
 
 export interface StoreConfigResponse {
@@ -61,7 +61,7 @@ export interface StoreProduct {
   description: string;
   sizes: string[];
   colors: string[];
-  overview: unknown;
+    overview: Record<string, string> | { label: string; value: string }[];
   washCare: string[];
   designGuidelines: string[];
   bulkPricing: { minQty: number; price: number }[];

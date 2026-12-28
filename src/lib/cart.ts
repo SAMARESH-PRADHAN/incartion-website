@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import type { Product } from "@/data/products";
 import { useDbCart } from "@/lib/api/use-account-data";
 import { useStoreCoupons, useStoreProducts } from "@/lib/api/use-store-data";
-import { cartBill, lineBill, printUnitCost, validateCoupon, type Line } from "@/lib/pricing";
+import { cartBill, lineBill, PRINT_OPTIONS, printUnitCost, validateCoupon, type Line, type PrintOption } from "@/lib/pricing";
 import { useCart, useOrders, useSession, type CartItem } from "@/store";
 
 export type CartLine = { item: CartItem; p: Product; line: Line };
@@ -33,7 +33,11 @@ export function useCartSummary() {
     const lines: CartLine[] = dbItems
       .map((item) => ({ item, p: productMap.get(String(item.productId))! }))
       .filter((x) => Boolean(x.p))
-      .map((x) => ({ ...x, line: lineBill(x.p, x.item.sizes, printUnitCost(x.item.printOptions ?? ["none"])) }))
+      .map((x) => {
+        const liveOpts = (x.p as unknown as { printOptions?: PrintOption[] }).printOptions;
+        const opts = liveOpts && liveOpts.length > 0 ? liveOpts : PRINT_OPTIONS;
+        return { ...x, line: lineBill(x.p, x.item.sizes, printUnitCost(x.item.printOptions ?? ["none"], opts)) };
+      })
       .filter((x) => x.line.qty > 0);
 
     const base = cartBill(lines.map((l) => l.line));

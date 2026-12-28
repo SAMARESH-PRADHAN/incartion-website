@@ -12,6 +12,7 @@ import { BillRows } from "@/components/product/BillBox";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Stepper } from "@/components/common/Stepper";
+import { presignArtworkFn, createRazorpayOrderFn, verifyRazorpayPaymentFn } from "@/lib/api/orders.server";
 import { useCartSummary } from "@/lib/cart";
 import { useAddressMutations, useDbAddresses, useOrderMutations } from "@/lib/api/use-account-data";
 import { pendingPaymentGateway } from "@/lib/payment/gateway";
@@ -37,9 +38,7 @@ const methods = [
   { id: "upi", l: "UPI", i: Smartphone },
   { id: "card", l: "Credit / Debit Card", i: CreditCard },
   { id: "net", l: "Net Banking", i: Landmark },
-  { id: "wallet", l: "Wallets", i: Wallet },
-  { id: "cod", l: "Cash on Delivery", i: Banknote },
-  { id: "invoice", l: "Pay Later / Request Invoice", i: FileText },
+  // { id: "wallet", l: "Wallets", i: Wallet },
 ] as const;
 type M = (typeof methods)[number]["id"];
 
@@ -79,6 +78,17 @@ const colors = ["#FF3F6C", "#FF905A", "#FFD23F", "#03A685", "#3B82F6", "#8B5CF6"
       </motion.div>
     </motion.div>
   );
+}
+
+function loadRazorpayScript(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if ((window as unknown as { Razorpay?: unknown }).Razorpay) return resolve(true);
+    const s = document.createElement("script");
+    s.src = "https://checkout.razorpay.com/v1/checkout.js";
+    s.onload = () => resolve(true);
+    s.onerror = () => resolve(false);
+    document.body.appendChild(s);
+  });
 }
 
 function Checkout() {
@@ -122,7 +132,8 @@ function Checkout() {
   const [pay, setPay] = useState({ upi: "", card: "", exp: "", cvv: "", bank: "SBI", wallet: "Paytm", gstin: "" });
   const [err, setErr] = useState("");
   const [state, setState] = useState<"idle" | "processing" | "failed">("idle");
-  const [done, setDone] = useState<Order | null>(null);
+   const [done, setDone] = useState<Order | null>(null);
+  const [paying, setPaying] = useState(false);
   const [showSummary, setShowSummary] = useState(false);
 
   useEffect(() => {
@@ -130,7 +141,7 @@ function Checkout() {
   }, [addresses.length]);
   useEffect(() => { if (!addresses.length) setAdding(true); }, []);
 
-  if (!lines.length && !done)
+    if (!lines.length && !done && !paying)
     return (
       <div className="py-24 text-center">
         <p className="text-xl font-black">Your bag is empty</p>
@@ -138,18 +149,7 @@ function Checkout() {
       </div>
     );
 
-  const validate = () => {
-    if (m === "upi" && !/^[\w.-]{2,}@[a-zA-Z]{2,}$/.test(pay.upi)) return "Enter a valid UPI ID (e.g. name@okaxis)";
-    if (m === "card") {
-      const n = pay.card.replace(/\s/g, "");
-      if (!/^\d{16}$/.test(n) || !luhn(n)) return "Enter a valid 16-digit card number (try 4111 1111 1111 1111)";
-      const [mm, yy] = pay.exp.split("/");
-      if (!/^\d{2}\/\d{2}$/.test(pay.exp) || +mm < 1 || +mm > 12 || new Date(2000 + +yy, +mm) < new Date()) return "Enter a valid expiry (MM/YY)";
-      if (!/^\d{3}$/.test(pay.cvv)) return "Enter a 3-digit CVV";
-    }
-    if (m === "invoice" && pay.gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/.test(pay.gstin)) return "Enter a valid GSTIN or leave blank";
-    return "";
-  };
+   const validate = () => "";
 
   const { createOrder } = useOrderMutations();
 
@@ -157,6 +157,7 @@ function Checkout() {
     const e = validate();
     setErr(e);
     if (e) return;
+      setPaying(true);
     setState("processing");
     try {
       await pendingPaymentGateway.initiate(m, bill.total);
@@ -165,14 +166,46 @@ function Checkout() {
         upi: "UPI",
         card: "Card",
         net: "Bank Transfer",
-        wallet: "UPI",
-        cod: "Cash",
-        invoice: "Bank Transfer",
       };
       const idempotencyKey =
         typeof crypto !== "undefined" && crypto.randomUUID
           ? crypto.randomUUID()
           : `ord-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+          const preparedItems = await Promise.all(
+        lines.map(async ({ item, p }) => {
+          let artworkPayload: { name: string; mimeType: string; objectKey: string; sizeBytes: number } | null = null;
+          if (item.artwork?.dataUrl) {
+            const blobRes = await fetch(item.artwork.dataUrl);
+            const blob = await blobRes.blob();
+            const presigned = await presignArtworkFn({
+              data: {
+                contentType: item.artwork.type,
+                sizeBytes: blob.size,
+                fileName: item.artwork.name,
+              },
+            });
+            await fetch(presigned.uploadUrl, {
+              method: "PUT",
+              headers: { "Content-Type": item.artwork.type },
+              body: blob,
+            });
+            artworkPayload = {
+              name: item.artwork.name,
+              mimeType: item.artwork.type,
+              objectKey: presigned.objectKey,
+              sizeBytes: blob.size,
+            };
+          }
+          return {
+            productId: p.id,
+            sizes: item.sizes,
+            printOptionIds: item.printOptions ?? ["none"],
+            note: item.note ?? "",
+            artwork: artworkPayload,
+          };
+        }),
+      );
 
       const res = await createOrder.mutateAsync({
         idempotencyKey,
@@ -187,15 +220,38 @@ function Checkout() {
         },
         paymentMethod: paymentMap[m],
         couponCode: couponRes?.ok && code ? code : undefined,
-        items: lines.map(({ item, p }) => ({
-          productId: p.id,
-          sizes: item.sizes,
-          printOptionIds: item.printOptions ?? ["none"],
-          note: item.note ?? "",
-        })),
+        items: preparedItems,
       });
 
-      const created = res.item as Record<string, unknown>;
+                const created = (res as { item: Record<string, unknown> }).item;
+      const loaded = await loadRazorpayScript();
+      if (!loaded) throw new Error("Could not load Razorpay checkout");
+      const rzp = await createRazorpayOrderFn({ data: String(created.id) });
+      await new Promise<void>((resolve, reject) => {
+        const RazorpayCtor = (window as unknown as { Razorpay: new (opts: Record<string, unknown>) => { open: () => void } }).Razorpay;
+        const instance = new RazorpayCtor({
+          key: rzp.keyId,
+          amount: rzp.amount,
+          currency: rzp.currency,
+          name: "Incartion",
+          description: `Order ${String(created.orderNumber ?? created.id)}`,
+          order_id: rzp.razorpayOrderId,
+          prefill: { name: user.name, email: user.email, contact: address.mobile },
+          handler: async (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
+            try {
+              await verifyRazorpayPaymentFn({
+                data: { orderId: String(created.id), ...response },
+              });
+              resolve();
+            } catch (err) {
+              reject(err);
+            }
+          },
+          modal: { ondismiss: () => reject(new Error("Payment cancelled")) },
+        });
+        instance.open();
+      });
+
       const now = String(created.createdAt ?? new Date().toISOString());
       const detail =
         m === "upi"
@@ -237,10 +293,10 @@ function Checkout() {
         cancelled: false,
         reviewed: [],
       };
-      clearCart();
-      setState("idle");
+            setState("idle");
       setDone(order);
-    } catch (error) {
+       } catch (error) {
+      setPaying(false);
       setState("idle");
       toast.error(error instanceof Error ? error.message : "Failed to place order");
     }
@@ -255,8 +311,10 @@ function Checkout() {
       <div className={cn("mt-3", !showSummary && "hidden lg:block")}>
         <ul className="mb-3 space-y-2 border-b pb-3">
           {lines.map(({ item, p, line }) => {
-            const printLabels = (item.printOptions ?? []).filter((id) => id !== "none").map((id) => PRINT_OPTIONS.find((option) => option.id === id)?.label ?? id);
-            return (
+            const liveOpts = (p as unknown as { printOptions?: typeof PRINT_OPTIONS }).printOptions;
+            const opts = liveOpts && liveOpts.length > 0 ? liveOpts : PRINT_OPTIONS;
+            const printLabels = (item.printOptions ?? []).filter((id) => id !== "none").map((id) => opts.find((option) => option.id === id)?.label ?? id);
+                        return (
               <li key={item.key} className="flex gap-2 text-sm">
                 <img src={p.images[0]} alt="" className="h-12 w-10 rounded-sm object-cover" />
                 <span className="min-w-0 flex-1 truncate">{p.name}<span className="block text-xs text-muted-foreground">{line.qty} pcs</span>
@@ -288,7 +346,7 @@ function Checkout() {
                 <div className="mb-4 rounded-sm border p-4">
                   <AddressForm
                     onCancel={addresses.length ? () => setAdding(false) : undefined}
-                    onSave={(a) => { const s = saveAddr(user.id, a); setSel(s.id); setAdding(false); toast.success("Address saved"); }}
+                                        onSave={async (a) => { const s = await saveAddr(user.id, a); setSel(s.id); setAdding(false); toast.success("Address saved"); }}
                   />
                 </div>
               )}
@@ -313,51 +371,13 @@ function Checkout() {
                     </button>
                   ))}
                 </div>
-                <div className="space-y-3 p-5">
-                  {m === "upi" && (
-                    <>
-                      <div className="flex items-center gap-4">
-                        <div className="grid h-28 w-28 shrink-0 grid-cols-7 gap-0.5 rounded-sm border p-2" aria-label="Demo QR code">
-                          {Array.from({ length: 49 }).map((_, i) => <span key={i} className={(i * 7 + (i % 5)) % 3 ? "bg-foreground" : ""} />)}
-                        </div>
-                        <p className="text-sm text-muted-foreground">Scan with any UPI app, or enter your UPI ID below.</p>
-                      </div>
-                      <Input placeholder="yourname@okaxis" value={pay.upi} onChange={(e) => setPay({ ...pay, upi: e.target.value })} className="h-11" aria-label="UPI ID" />
-                    </>
-                  )}
-                  {m === "card" && (
-                    <>
-                      <Input placeholder="Card number" inputMode="numeric" value={pay.card} onChange={(e) => setPay({ ...pay, card: e.target.value.replace(/\D/g, "").slice(0, 16).replace(/(\d{4})(?=\d)/g, "$1 ") })} className="h-11" aria-label="Card number" />
-                      <div className="grid grid-cols-2 gap-3">
-                        <Input placeholder="MM/YY" inputMode="numeric" value={pay.exp} onChange={(e) => { const v = e.target.value.replace(/\D/g, "").slice(0, 4); setPay({ ...pay, exp: v.length > 2 ? v.slice(0, 2) + "/" + v.slice(2) : v }); }} className="h-11" aria-label="Expiry" />
-                        <Input placeholder="CVV" type="password" inputMode="numeric" value={pay.cvv} onChange={(e) => setPay({ ...pay, cvv: e.target.value.replace(/\D/g, "").slice(0, 3) })} className="h-11" aria-label="CVV" />
-                      </div>
-                    </>
-                  )}
-                  {m === "net" && (
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                      {["SBI", "HDFC", "ICICI", "Axis", "Kotak", "BOI"].map((b) => (
-                        <button key={b} onClick={() => setPay({ ...pay, bank: b })} className={cn("h-12 rounded-sm border text-sm font-bold", pay.bank === b && "border-primary text-primary")}>{b}</button>
-                      ))}
-                    </div>
-                  )}
-                  {m === "wallet" && (
-                    <div className="grid grid-cols-2 gap-2">
-                      {["Paytm", "PhonePe", "Amazon Pay", "Mobikwik"].map((b) => (
-                        <button key={b} onClick={() => setPay({ ...pay, wallet: b })} className={cn("h-12 rounded-sm border text-sm font-bold", pay.wallet === b && "border-primary text-primary")}>{b}</button>
-                      ))}
-                    </div>
-                  )}
-                  {m === "cod" && <p className="text-sm text-muted-foreground">Pay by cash or UPI when your order arrives.</p>}
-                  {m === "invoice" && (
-                    <>
-                      <p className="text-sm text-muted-foreground">For businesses: we'll email a proforma GST invoice. Pay via bank transfer within 15 days.</p>
-                      <Input placeholder="Company GSTIN (optional)" value={pay.gstin} onChange={(e) => setPay({ ...pay, gstin: e.target.value.toUpperCase() })} className="h-11" aria-label="GSTIN" />
-                    </>
-                  )}
+                                <div className="space-y-4 p-5">
+                  <p className="text-sm text-muted-foreground">
+                    Click <b>Pay {inr(bill.total)}</b> below to complete your payment securely via Razorpay (UPI, Cards, Net Banking &amp; Wallets).
+                  </p>
                   {err && <p className="text-sm text-destructive">{err}</p>}
-                  <Button className="w-full" size="lg" onClick={submit}>{m === "cod" || m === "invoice" ? "Place order" : `Pay ${inr(bill.total)}`}</Button>
-                  <p className="flex items-center justify-center gap-1 text-xs text-muted-foreground"><ShieldCheck className="h-4 w-4 text-success" /> Demo payment — no money is charged</p>
+                  <Button className="w-full" size="lg" onClick={submit}>{`Pay ${inr(bill.total)}`}</Button>
+                  <p className="flex items-center justify-center gap-1 text-xs text-muted-foreground"><ShieldCheck className="h-4 w-4 text-success" /> Secured by Razorpay</p>
                 </div>
               </div>
             </section>
@@ -391,7 +411,7 @@ function Checkout() {
           </motion.div>
         )}
       </AnimatePresence>
-      {done && <SuccessModal order={done} onClose={(to) => navigate({ to })} />}
+            {done && <SuccessModal order={done} onClose={(to) => { clearCart(); navigate({ to }); }} />}
     </Container>
   );
 }

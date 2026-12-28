@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/store";
-import { loginCustomerFn, registerCustomerFn } from "@/lib/api/account.server";
+import { googleLoginCustomerFn, loginCustomerFn, registerCustomerFn } from "@/lib/api/account.server";
 import { cn } from "@/lib/utils";
 
 type Tab = "login" | "signup";
@@ -25,6 +25,52 @@ export function AuthForm({ onSuccess }: { onSuccess: () => void }) {
   const [f, setF] = useState({ name: "", id: "", phone: "", password: "" });
   const [err, setErr] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
+
+  const googleBtnRef = useRef<HTMLDivElement>(null);
+
+useEffect(() => {
+  const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
+  if (!clientId || !googleBtnRef.current) return;
+
+  const initGoogle = () => {
+    const g = (window as unknown as { google?: { accounts?: { id?: { initialize: (c: unknown) => void; renderButton: (el: HTMLElement, o: unknown) => void } } } }).google;
+    if (!g?.accounts?.id || !googleBtnRef.current) return;
+    g.accounts.id.initialize({
+      client_id: clientId,
+      callback: async (resp: { credential?: string }) => {
+        if (!resp.credential) return;
+        setSubmitting(true);
+        try {
+          const { customer } = await googleLoginCustomerFn({ data: { credential: resp.credential } });
+          done({ id: customer.id, name: customer.name, email: customer.email, mobile: customer.phone });
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : "Google login failed");
+        } finally {
+          setSubmitting(false);
+        }
+      },
+    });
+    googleBtnRef.current.innerHTML = "";
+    g.accounts.id.renderButton(googleBtnRef.current, {
+      theme: "outline",
+      size: "large",
+      width: 340,
+      text: tab === "signup" ? "signup_with" : "signin_with",
+    });
+  };
+
+  if ((window as unknown as { google?: unknown }).google) {
+    initGoogle();
+    return;
+  }
+  const script = document.createElement("script");
+  script.src = "https://accounts.google.com/gsi/client";
+  script.async = true;
+  script.defer = true;
+  script.onload = initGoogle;
+  document.body.appendChild(script);
+}, [tab]);
+
   const login = useSession((s) => s.login);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
 
@@ -115,6 +161,17 @@ export function AuthForm({ onSuccess }: { onSuccess: () => void }) {
           By continuing, you agree to Incartion's Terms of Use and Privacy Policy.
         </p>
       </form>
+
+      {import.meta.env.VITE_GOOGLE_CLIENT_ID && (
+  <div className="mt-4 space-y-3">
+    <div className="relative flex items-center justify-center">
+      <span className="w-full border-t" />
+      <span className="bg-background px-2 text-xs text-muted-foreground">OR</span>
+      <span className="w-full border-t" />
+    </div>
+    <div ref={googleBtnRef} className="flex justify-center" />
+  </div>
+)}
     </div>
   );
 }

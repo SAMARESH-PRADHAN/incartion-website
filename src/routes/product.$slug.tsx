@@ -15,9 +15,10 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { toast } from "sonner";
-import { products, formatCount, type Product } from "@/data/products";
+import { formatCount, type Product } from "@/data/products";
 import { getStoreProductFn } from "@/lib/api/store.server";
-import { useCartMutations } from "@/lib/api/use-account-data";
+import { useStoreProducts } from "@/lib/api/use-store-data";
+import { useCartMutations, useDbWishlist, useWishlistMutations } from "@/lib/api/use-account-data";
 import { getCategory, getSubName } from "@/data/categories";
 import { QuantitySizeSelector } from "@/components/product/QuantitySizeSelector";
 import { BillRows } from "@/components/product/BillBox";
@@ -38,9 +39,10 @@ import {
   printUnitCost,
   totalQty,
   unitPrice,
+  type PrintOption,
   type SizeQty,
 } from "@/lib/pricing";
-import { useCart, useRecent, useRequireAuth, useUI, useWishlist, type ArtworkFile } from "@/store";
+import { useCart, useRecent, useRequireAuth, useSession, useUI, useWishlist, type ArtworkFile } from "@/store";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { BadgeCheck, Receipt, Sparkles } from "lucide-react";
@@ -248,11 +250,41 @@ const sizeChart = [
 ];
 const printGroups = ["DTF Print", "Sublimation Print", "Embroidery Print"];
 
+function compressArtworkImage(file: File, maxDim = 1600, quality = 0.85): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read this artwork file"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Invalid image file"));
+      img.onload = () => {
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return resolve(String(reader.result));
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const mime = file.type === "image/png" ? "image/png" : "image/jpeg";
+        resolve(canvas.toDataURL(mime, quality));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 function ProductPage() {
   const { id, product } = Route.useLoaderData();
   const p = product as unknown as Product;
   const cat = getCategory(p.category)!;
-  const readymade = p.isExclusive;
+    const readymade = p.isExclusive;
+  const livePrintOptions = (p as unknown as { printOptions?: PrintOption[] }).printOptions;
+  const activePrintOptions = livePrintOptions && livePrintOptions.length > 0 ? livePrintOptions : PRINT_OPTIONS;
+  const printGroups = useMemo(
+    () => [...new Set(activePrintOptions.filter((o) => o.group !== "No Print").map((o) => o.group))],
+    [activePrintOptions],
+  );
   const [sizes, setSizes] = useState<SizeQty>({});
   const [note, setNote] = useState("");
   const [selectedPrintOptions, setSelectedPrintOptions] = useState<string[]>(["none"]);
@@ -263,8 +295,23 @@ function ProductPage() {
   const [chart, setChart] = useState(false);
   const hydrated = useUI((s) => s.hydrated);
   const setUI = useUI((s) => s.set);
-  const wished = useWishlist((s) => s.ids.includes(p.id));
-  const toggleWish = useWishlist((s) => s.toggle);
+   const user = useSession((s) => s.user);
+  const { data: dbWishlist } = useDbWishlist(Boolean(user));
+  const { addWishlistItem, removeWishlistItem } = useWishlistMutations();
+  const guestWished = useWishlist((s) => s.ids.includes(p.id));
+  const wished = user ? (dbWishlist?.ids ?? []).includes(String(p.id)) : guestWished;
+  const toggleGuest = useWishlist((s) => s.toggle);
+  const handleToggleWish = () => {
+    if (user) {
+      if (wished) {
+        removeWishlistItem.mutate(String(p.id), { onSuccess: () => toast("Removed from wishlist") });
+      } else {
+        addWishlistItem.mutate(String(p.id), { onSuccess: () => toast.success("Added to wishlist") });
+      }
+    } else {
+      toast(toggleGuest(p.id) ? "Added to wishlist" : "Removed from wishlist");
+    }
+  };
   const addToCart = useCart((s) => s.add);
   const recentIds = useRecent((s) => s.ids);
   const pushRecent = useRecent((s) => s.push);
@@ -279,23 +326,32 @@ function ProductPage() {
   }, [p.id, hydrated]);
 
   const qty = totalQty(sizes);
-  const printPrice = printUnitCost(selectedPrintOptions);
+  const printPrice = printUnitCost(selectedPrintOptions, activePrintOptions);
   const line = lineBill(p, sizes, printPrice);
   const bill = cartBill([line]);
-  const related = useMemo(
-    () =>
-      products
-        .filter((x) => x.id !== p.id && x.category === p.category)
-        .sort((a) => (a.subCategory === p.subCategory ? -1 : 1))
-        .slice(0, 12),
-    [p.id],
+   const { data: categoryProductsData } = useStoreProducts(
+    p.isExclusive
+      ? { exclusive: "true", pageSize: "24" }
+      : { category: p.category, pageSize: "24" },
   );
-  const recent = hydrated
-    ? (recentIds
-        .filter((x) => x !== p.id)
-        .map((x) => products.find((item) => item.id === x))
-        .filter(Boolean) as Product[])
-    : [];
+  const { data: allProductsData } = useStoreProducts({ pageSize: "100" });
+
+  const related = useMemo(() => {
+    const list = (categoryProductsData?.items ?? []) as unknown as Product[];
+    return list
+      .filter((x) => x.id !== p.id && (p.isExclusive ? x.isExclusive : x.category === p.category))
+      .sort((a, b) => Number(b.subCategory === p.subCategory) - Number(a.subCategory === p.subCategory))
+      .slice(0, 12);
+  }, [categoryProductsData, p.id, p.category, p.subCategory, p.isExclusive]);
+
+  const recent = useMemo(() => {
+    if (!hydrated) return [];
+    const list = (allProductsData?.items ?? []) as unknown as Product[];
+    return recentIds
+      .filter((x) => x !== p.id)
+      .map((x) => list.find((item) => String(item.id) === String(x)))
+      .filter(Boolean) as Product[];
+  }, [hydrated, recentIds, allProductsData, p.id]);
 
   const { addItem } = useCartMutations();
   const add = () => {
@@ -340,7 +396,7 @@ const toggleOption = (id: string, checked: boolean) =>
     else next.delete(id);
     return next.size ? [...next] : ["none"];
   });
-const selectedLabels = PRINT_OPTIONS.filter((o) => o.id !== "none" && selectedPrintOptions.includes(o.id));
+const selectedLabels = activePrintOptions.filter((o) => o.id !== "none" && selectedPrintOptions.includes(o.id));
   const optCls = (on: boolean) =>
     cn(
       "flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 transition-all duration-200",
@@ -864,7 +920,7 @@ const selectedLabels = PRINT_OPTIONS.filter((o) => o.id !== "none" && selectedPr
   )}
 </div>
             <div className="space-y-3" role="group" aria-labelledby="print-options-title">
-  {PRINT_OPTIONS.filter((option) => option.group === "No Print").map((option) => (
+   {activePrintOptions.filter((option) => option.group === "No Print").map((option) => (
     <label key={option.id} className={optCls(selectedPrintOptions.includes(option.id))}>
       <input
         type="checkbox"
@@ -883,7 +939,7 @@ const selectedLabels = PRINT_OPTIONS.filter((o) => o.id !== "none" && selectedPr
   ))}
 
   {printGroups.map((group) => {
-    const opts = PRINT_OPTIONS.filter((o) => o.group === group);
+      const opts = activePrintOptions.filter((o) => o.group === group);
     const count = opts.filter((o) => selectedPrintOptions.includes(o.id)).length;
     const open = openGroup === group;
     return (
@@ -939,7 +995,7 @@ const selectedLabels = PRINT_OPTIONS.filter((o) => o.id !== "none" && selectedPr
                   accept="image/png,image/jpeg,application/pdf"
                   className="h-auto min-h-11 py-2 file:mr-3 file:rounded-sm file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-xs file:font-bold"
                   onClick={(event) => { event.currentTarget.value = ""; }}
-                  onChange={(event) => {
+                                   onChange={async (event) => {
                     const file = event.currentTarget.files?.[0];
                     if (!file) return;
                     const allowed = ["image/png", "image/jpeg", "application/pdf"].includes(file.type);
@@ -948,20 +1004,29 @@ const selectedLabels = PRINT_OPTIONS.filter((o) => o.id !== "none" && selectedPr
                       event.currentTarget.value = "";
                       return;
                     }
-                    if (file.size > 1024 * 1024) {
-                      toast.error("Artwork must be under 1 MB");
+                    if (file.size > 2 * 1024 * 1024) {
+                      toast.error("Please upload a file under 2 MB");
                       event.currentTarget.value = "";
                       return;
                     }
-                    const reader = new FileReader();
-                    reader.onload = () => {
-                      if (typeof reader.result === "string") setArtwork({ name: file.name, type: file.type, dataUrl: reader.result });
-                    };
-                    reader.onerror = () => toast.error("Could not read this artwork file");
-                    reader.readAsDataURL(file);
+                    try {
+                      if (file.type.startsWith("image/")) {
+                        const compressedDataUrl = await compressArtworkImage(file);
+                        setArtwork({ name: file.name, type: file.type, dataUrl: compressedDataUrl });
+                      } else {
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result === "string") setArtwork({ name: file.name, type: file.type, dataUrl: reader.result });
+                        };
+                        reader.onerror = () => toast.error("Could not read this artwork file");
+                        reader.readAsDataURL(file);
+                      }
+                    } catch {
+                      toast.error("Could not process this artwork file");
+                    }
                   }}
                 />
-                <p className="text-xs text-muted-foreground">PNG, JPG or PDF · up to 1 MB</p>
+                <p className="text-xs text-muted-foreground">PNG, JPG or PDF · up to 2 MB (images auto-compressed)</p>
                 {artwork && (
                   <div className="flex items-center gap-3 rounded-lg bg-background p-2 shadow-sm">
                     {artwork.type.startsWith("image/") ? (
@@ -1021,11 +1086,10 @@ const selectedLabels = PRINT_OPTIONS.filter((o) => o.id !== "none" && selectedPr
             </li>
           ))}
         </ul>
-        <p className="mb-3 flex justify-between text-xs font-bold text-muted-foreground">
+               <p className="mb-3 flex justify-between text-xs font-bold text-muted-foreground">
           <span>{qty} pcs @ {inr(unitPrice(p.bulkPricing, qty))}/pc</span>
-          <span>GST {line.gstRate}%</span>
         </p>
-        <BillRows bill={bill} />
+        <BillRows bill={bill} hideGstAndDelivery />
       </div>
     )}
   </div>
@@ -1033,12 +1097,12 @@ const selectedLabels = PRINT_OPTIONS.filter((o) => o.id !== "none" && selectedPr
 
         {/* Desktop buttons */}
         <motion.div {...fadeUp(0.35)} className="hidden gap-3 lg:flex">
-          <Button size="lg" className="flex-[2] bg-gold text-white shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl" onClick={add}><ShoppingBag /> Add to bag</Button>
+                   <Button size="lg" disabled={addItem.isPending} className="flex-[2] bg-gold text-white shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl" onClick={add}><ShoppingBag /> Add to bag</Button>
           <Button
             size="lg"
             variant="outline"
             className={cn("flex-1 transition-all hover:-translate-y-0.5", hydrated && wished && "border-rose-300 text-rose-600")}
-            onClick={() => toast(toggleWish(p.id) ? "Added to wishlist" : "Removed from wishlist")}
+                        onClick={handleToggleWish}
           >
             <Heart className={cn(hydrated && wished && "fill-rose-500 text-rose-500")} /> {hydrated && wished ? "Wishlisted" : "Wishlist"}
           </Button>
@@ -1074,14 +1138,13 @@ const selectedLabels = PRINT_OPTIONS.filter((o) => o.id !== "none" && selectedPr
               ))}
             </TabsList>
             <TabsContent value="overview" className="animate-in fade-in duration-300">
-              <dl className="grid grid-cols-2 gap-3 py-3">
+                            <dl className="grid grid-cols-2 gap-3 py-3">
                 {(Array.isArray(p.overview)
                   ? (p.overview as { label: string; value: string }[]).map((o) => [o.label, o.value] as const)
                   : Object.entries(p.overview ?? {})
                 ).map(([k, v]) => (
                   <div key={k} className="rounded-lg border bg-card p-3"><dt className="text-xs text-muted-foreground">{k}</dt><dd className="text-sm font-bold">{String(v)}</dd></div>
                 ))}
-                <div className="rounded-lg border bg-card p-3"><dt className="text-xs text-muted-foreground">Colours</dt><dd className="text-sm font-bold">{p.colors.join(", ")}</dd></div>
               </dl>
             </TabsContent>
             <TabsContent value="wash" className="animate-in fade-in duration-300">
@@ -1109,10 +1172,10 @@ const selectedLabels = PRINT_OPTIONS.filter((o) => o.id !== "none" && selectedPr
 
     {/* Mobile sticky bar */}
     <div className="fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-premium/30 bg-background/95 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
-      <Button variant="outline" className={cn("h-12 flex-1", hydrated && wished && "border-rose-300 text-rose-600")} onClick={() => toast(toggleWish(p.id) ? "Added to wishlist" : "Removed from wishlist")}>
+            <Button variant="outline" className={cn("h-12 flex-1", hydrated && wished && "border-rose-300 text-rose-600")} onClick={handleToggleWish}>
         <Heart className={cn(hydrated && wished && "fill-rose-500 text-rose-500")} /> Wishlist
       </Button>
-      <Button className="h-12 flex-[1.6] bg-gold text-white shadow-lg" onClick={add}>
+         <Button disabled={addItem.isPending} className="h-12 flex-[1.6] bg-gold text-white shadow-lg" onClick={add}>
         <ShoppingBag /> {qty ? `Add ${qty} · ${inr(bill.total)}` : "Add to bag"}
       </Button>
     </div>
@@ -1124,9 +1187,23 @@ const selectedLabels = PRINT_OPTIONS.filter((o) => o.id !== "none" && selectedPr
           <thead className="bg-neutral-950 text-xs uppercase text-premium"><tr><th className="py-2">Size</th><th>Chest</th><th>Waist</th><th>Length</th></tr></thead>
           <tbody>{sizeChart.map((r) => <tr key={r[0]} className="border-b transition-colors hover:bg-premium/5">{r.map((c, k) => <td key={k} className={cn("py-2", k === 0 && "font-black")}>{c}</td>)}</tr>)}</tbody>
         </table>
-        <p className="text-xs text-muted-foreground">Measurements are of the body. For a relaxed fit, choose one size up.</p>
+               <p className="text-xs text-muted-foreground">Measurements are of the body. For a relaxed fit, choose one size up.</p>
       </DialogContent>
     </Dialog>
+
+    {addItem.isPending && (
+      <div className="fixed inset-0 z-60 grid place-items-center bg-background/80 backdrop-blur-sm">
+        <div className="flex flex-col items-center gap-4 rounded-2xl border border-premium/40 bg-card px-8 py-7 shadow-pop">
+          <div className="relative grid h-20 w-20 place-items-center">
+            <span className="absolute inset-0 animate-spin rounded-full border-4 border-premium/20 border-t-premium" />
+            <span className="grid h-14 w-14 place-items-center rounded-full bg-neutral-950 text-xs font-black tracking-widest text-premium shadow">
+              INC
+            </span>
+          </div>
+          <p className="text-sm font-black tracking-wide text-foreground">Adding to your bag…</p>
+        </div>
+      </div>
+    )}
   </div>
 );
 }

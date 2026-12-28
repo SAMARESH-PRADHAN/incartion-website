@@ -88,16 +88,26 @@ export function Footer() {
             Garments for every team — from a single piece to 10,000. Custom logo embroidery, GST invoices and pan-India shipping from Bhubaneswar.
           </p>
           <div className="mt-6 space-y-3 text-sm text-white/80">
-            <p className="flex gap-3"><MapPin className="h-4 w-4 shrink-0 text-premium" /> Plot 42, Chandaka Industrial Estate, Patia, Bhubaneswar, Odisha 751024</p>
-            <p className="flex gap-3"><Phone className="h-4 w-4 shrink-0 text-premium" /> +91 98610 00000</p>
-            <p className="flex gap-3"><Mail className="h-4 w-4 shrink-0 text-premium" /> hello@incartion.in</p>
+            <p className="flex gap-3"><MapPin className="h-4 w-4 shrink-0 text-premium" />Plot No. 192/944 (A), Ananta Vihar, Pokhariput
+Bhubaneswar, Odisha – 751020</p>
+            <p className="flex gap-3"><Phone className="h-4 w-4 shrink-0 text-premium" /> +91 93489 21991</p>
+            <p className="flex gap-3"><Mail className="h-4 w-4 shrink-0 text-premium" /> aseluspvtltd@gmail.com</p>
           </div>
           <div className="mt-6 flex gap-3">
-            {[Facebook, Instagram, Linkedin, Youtube].map((I, i) => (
-              <a key={i} href="#" aria-label="Social link" className="grid h-10 w-10 place-items-center rounded-full border border-white/15 text-white/80 transition-all hover:-translate-y-1 hover:border-premium hover:bg-premium hover:text-neutral-950">
+            {[
+  { Icon: Facebook, href: "https://facebook.com/YOUR_PAGE", label: "Facebook" },
+  { Icon: Instagram, href: "https://instagram.com/YOUR_PAGE", label: "Instagram" },
+  { Icon: Linkedin, href: "https://linkedin.com/company/YOUR_PAGE", label: "LinkedIn" },
+  { Icon: Youtube, href: "https://youtube.com/@YOUR_CHANNEL", label: "YouTube" },
+].map(({ Icon: I, href, label }) => (
+  <a key={label} href={href} target="_blank" rel="noopener noreferrer" aria-label={label} className="grid h-10 w-10 place-items-center rounded-full border border-white/15 text-white/70 transition hover:border-premium hover:text-premium">
+    <I className="h-4 w-4" />
+  </a>
+))}
+              {/* <a key={i} href="#" aria-label="Social link" className="grid h-10 w-10 place-items-center rounded-full border border-white/15 text-white/80 transition-all hover:-translate-y-1 hover:border-premium hover:bg-premium hover:text-neutral-950">
                 <I className="h-4 w-4" />
               </a>
-            ))}
+            ))} */}
           </div>
         </div>
         <div>
@@ -138,7 +148,18 @@ export function Footer() {
               <span key={p} className="rounded-sm border border-white/15 bg-white/5 px-2 py-1 font-bold text-white/80">{p}</span>
             ))}
           </div>
-          <p>© {new Date().getFullYear()} Incartion. Made in Odisha.</p>
+        <p>
+  © {new Date().getFullYear()} Incartion. Developed &amp; maintained by{" "}
+  <a
+    href="https://www.blackmoon-tech.com/"
+    target="_blank"
+    rel="noopener noreferrer"
+    className="font-bold text-premium hover:underline"
+  >
+    Blackmoon Technology
+  </a>
+  .
+</p>
         </div>
       </div>
     </footer>
