@@ -51,14 +51,12 @@ export const cancelOrderFn = createServerFn({ method: "POST" })
   });
 
 export const createRazorpayOrderFn = createServerFn({ method: "POST" })
-  .inputValidator((orderId: string) => orderId)
-  .handler(async ({ data: orderId }) => {
-    return serverApiFetch<{
-      razorpayOrderId: string;
-      amount: number;
-      currency: string;
-      keyId: string;
-    }>("/api/v1/store/orders/razorpay/order", { method: "POST", body: { orderId } });
+  .inputValidator((amount: number) => amount)
+  .handler(async ({ data: amount }) => {
+    return serverApiFetch<{ razorpayOrderId: string; amount: number; currency: string; keyId: string }>(
+      "/api/v1/store/orders/razorpay/order",
+      { method: "POST", body: { amount } },
+    );
   });
 
 export const verifyRazorpayPaymentFn = createServerFn({ method: "POST" })
@@ -78,4 +76,13 @@ export const verifyRazorpayPaymentFn = createServerFn({ method: "POST" })
         body: data,
       },
     );
+  });
+
+  export const payRestOrderFn = createServerFn({ method: "POST" })
+  .inputValidator((data: { orderId: string; razorpayPaymentId: string }) => data)
+  .handler(async ({ data }) => {
+    return serverApiFetch<{ ok: boolean }>(`/api/v1/store/orders/${encodeURIComponent(data.orderId)}/pay-rest`, {
+      method: "POST",
+      body: { razorpayPaymentId: data.razorpayPaymentId },
+    });
   });

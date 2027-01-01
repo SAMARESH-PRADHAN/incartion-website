@@ -11,13 +11,13 @@ export type User = { id: string; name: string; email: string; mobile?: string; p
 export type SessionUser = Omit<User, "password">;
 
 export const useUsers = create<{ users: User[]; add: (u: User) => void }>()(
-  persist((set) => ({ users: [], add: (u) => set((s) => ({ users: [...s.users, u] })) }), opts("incartion_users")),
+  persist((set) => ({ users: [], add: (u) => set((s) => ({ users: [...s.users, u] })) }), opts("incarnation_users")),
 );
 
 export const useSession = create<{ user: SessionUser | null; login: (u: SessionUser) => void; logout: () => void }>()(
   persist(
     (set) => ({ user: null, login: (user) => set({ user }), logout: () => set({ user: null }) }),
-    opts("incartion_session"),
+    opts("incarnation_session"),
   ),
 );
 
@@ -58,7 +58,7 @@ export const useCart = create<CartState>()(
       clear: () => set({ items: [], coupon: null }),
       setCoupon: (coupon) => set({ coupon }),
     }),
-    opts("incartion_cart"),
+    opts("incarnation_cart"),
   ),
 );
 
@@ -73,7 +73,7 @@ export const useWishlist = create<{ ids: string[]; toggle: (id: string) => boole
       },
       remove: (id) => set((s) => ({ ids: s.ids.filter((x) => x !== id) })),
     }),
-    opts("incartion_wishlist"),
+    opts("incarnation_wishlist"),
   ),
 );
 
@@ -121,7 +121,7 @@ export const useAddresses = create<AddrState>()(
           byUser: { ...s.byUser, [userId]: (s.byUser[userId] ?? []).map((x) => ({ ...x, isDefault: x.id === id })) },
         })),
     }),
-    opts("incartion_addresses"),
+    opts("incarnation_addresses"),
   ),
 );
 
@@ -140,6 +140,8 @@ export type OrderItem = {
   printOptions?: string[];
   artwork?: ArtworkFile | null;
   printCharges?: number;
+   code?: string;
+  mrp?: number;
 };
 export type Order = {
   id: string;
@@ -167,32 +169,32 @@ export const useOrders = create<OrderState>()(
       update: (userId, id, fn) =>
         set((s) => ({ byUser: { ...s.byUser, [userId]: (s.byUser[userId] ?? []).map((o) => (o.id === id ? fn(o) : o)) } })),
     }),
-    opts("incartion_orders"),
+    opts("incarnation_orders"),
   ),
 );
 
 export const useReviews = create<{ list: Review[]; add: (r: Review) => void }>()(
-  persist((set) => ({ list: [], add: (r) => set((s) => ({ list: [r, ...s.list] })) }), opts("incartion_reviews")),
+  persist((set) => ({ list: [], add: (r) => set((s) => ({ list: [r, ...s.list] })) }), opts("incarnation_reviews")),
 );
 
 type Rec = Record<string, string | number> & { id: string; createdAt: string };
 export const useQuotes = create<{ list: Rec[]; add: (r: Omit<Rec, "id" | "createdAt">) => void }>()(
   persist(
     (set) => ({ list: [], add: (r) => set((s) => ({ list: [{ ...r, id: uid(), createdAt: new Date().toISOString() } as Rec, ...s.list] })) }),
-    opts("incartion_quotes"),
+    opts("incarnation_quotes"),
   ),
 );
 export const useContacts = create<{ list: Rec[]; add: (r: Omit<Rec, "id" | "createdAt">) => void }>()(
   persist(
     (set) => ({ list: [], add: (r) => set((s) => ({ list: [{ ...r, id: uid(), createdAt: new Date().toISOString() } as Rec, ...s.list] })) }),
-    opts("incartion_contacts"),
+    opts("incarnation_contacts"),
   ),
 );
 
 export const useRecent = create<{ ids: string[]; push: (id: string) => void }>()(
   persist(
     (set) => ({ ids: [], push: (id) => set((s) => ({ ids: [id, ...s.ids.filter((x) => x !== id)].slice(0, 12) })) }),
-    opts("incartion_recent"),
+    opts("incarnation_recent"),
   ),
 );
 

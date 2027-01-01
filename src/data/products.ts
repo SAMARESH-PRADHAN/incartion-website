@@ -114,7 +114,7 @@ categories.forEach((cat) =>
         rating: Math.round((3.6 + r() * 1.3) * 10) / 10,
         ratingCount: 40 + Math.floor(r() * 4200),
         images,
-        description: `The ${name} from Incartion is crafted for ${cat.name.toLowerCase()} teams who need all-day comfort and a sharp, consistent look. Made from durable ${material.toLowerCase()} with reinforced stitching, it holds its shape wash after wash and is ready for your logo or embroidery.`,
+        description: `The ${name} from Incarnation is crafted for ${cat.name.toLowerCase()} teams who need all-day comfort and a sharp, consistent look. Made from durable ${material.toLowerCase()} with reinforced stitching, it holds its shape wash after wash and is ready for your logo or embroidery.`,
         sizes: [...SIZES],
         colors,
         overview: {

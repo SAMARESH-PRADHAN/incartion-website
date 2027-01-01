@@ -32,13 +32,13 @@ import fabric from "@/assets/p-fabric.jpg";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Incartion — Uniforms from 1 piece to bulk | Bhubaneswar" },
+      { title: "Incarnation — Uniforms from 1 piece to bulk | Bhubaneswar" },
       {
         name: "description",
         content:
           "Shop medical, corporate, hotel, industrial and security guard uniforms and T-shirts. Custom logo printing, bulk pricing, GST invoice, pan-India delivery.",
       },
-      { property: "og:title", content: "Incartion — Uniforms from 1 piece to bulk" },
+      { property: "og:title", content: "Incarnation — Uniforms from 1 piece to bulk" },
       {
         property: "og:description",
         content: "Custom uniforms and garments from Bhubaneswar, Odisha. Order 1 piece or 10,000.",
@@ -256,7 +256,7 @@ function Home() {
       <section className="bg-secondary py-12 sm:py-16">
         <Container>
           <Reveal>
-            <SectionTitle eyebrow="Our promise" title="Why choose Incartion" />
+            <SectionTitle eyebrow="Our promise" title="Why choose Incarnation" />
           </Reveal>
           <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-6">
             {why.map((w, k) => (
@@ -450,7 +450,7 @@ function Home() {
 
       <Container className="py-12 sm:py-16">
         <Reveal>
-          <SectionTitle eyebrow="@incartion" title="Shop the look" />
+          <SectionTitle eyebrow="@incarnation" title="Shop the look" />
         </Reveal>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
                    {liveNewArrivals.slice(0, 6).map((p, k) => (

@@ -2,7 +2,19 @@ const EMPTY: never[] = [];
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronDown, Plus, Smartphone, CreditCard, Landmark, Wallet, Banknote, FileText, Loader2, AlertTriangle, ShieldCheck } from "lucide-react";
+import {
+  ChevronDown,
+  Plus,
+  Smartphone,
+  CreditCard,
+  Landmark,
+  Wallet,
+  Banknote,
+  FileText,
+  Loader2,
+  AlertTriangle,
+  ShieldCheck,
+} from "lucide-react";
 import { toast } from "sonner";
 import { addDays, format } from "date-fns";
 import { RequireAuth } from "@/components/common/RequireAuth";
@@ -12,7 +24,11 @@ import { BillRows } from "@/components/product/BillBox";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Stepper } from "@/components/common/Stepper";
-import { presignArtworkFn, createRazorpayOrderFn, verifyRazorpayPaymentFn } from "@/lib/api/orders.server";
+import {
+  presignArtworkFn,
+  createRazorpayOrderFn,
+  verifyRazorpayPaymentFn,
+} from "@/lib/api/orders.server";
 import { useCartSummary } from "@/lib/cart";
 import { useAddressMutations, useDbAddresses, useOrderMutations } from "@/lib/api/use-account-data";
 import { pendingPaymentGateway } from "@/lib/payment/gateway";
@@ -23,15 +39,19 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/checkout")({
   head: () => ({
     meta: [
-      { title: "Checkout — Incartion" },
+      { title: "Checkout — Incarnation" },
       { name: "description", content: "Choose your delivery address and pay securely." },
-      { property: "og:title", content: "Checkout — Incartion" },
+      { property: "og:title", content: "Checkout — Incarnation" },
       { property: "og:description", content: "Secure checkout for your uniform order." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: () => <RequireAuth><Checkout /></RequireAuth>,
+  component: () => (
+    <RequireAuth>
+      <Checkout />
+    </RequireAuth>
+  ),
 });
 
 const methods = [
@@ -44,36 +64,102 @@ type M = (typeof methods)[number]["id"];
 
 function luhn(n: string) {
   let s = 0;
-  n.split("").reverse().forEach((d, i) => { let x = +d; if (i % 2) { x *= 2; if (x > 9) x -= 9; } s += x; });
+  n.split("")
+    .reverse()
+    .forEach((d, i) => {
+      let x = +d;
+      if (i % 2) {
+        x *= 2;
+        if (x > 9) x -= 9;
+      }
+      s += x;
+    });
   return s % 10 === 0;
 }
 
-function SuccessModal({ order, onClose }: { order: Order; onClose: (to: "/orders" | "/") => void }) {
+function SuccessModal({
+  order,
+  onClose,
+}: {
+  order: Order;
+  onClose: (to: "/orders" | "/") => void;
+}) {
   useEffect(() => {
     import("canvas-confetti").then(({ default: confetti }) => {
-const colors = ["#FF3F6C", "#FF905A", "#FFD23F", "#03A685", "#3B82F6", "#8B5CF6", "#EC4899"];
+      const colors = ["#FF3F6C", "#FF905A", "#FFD23F", "#03A685", "#3B82F6", "#8B5CF6", "#EC4899"];
       confetti({ particleCount: 140, spread: 90, origin: { y: 0.6 }, colors });
-      setTimeout(() => confetti({ particleCount: 80, angle: 60, spread: 70, origin: { x: 0 }, colors }), 300);
-      setTimeout(() => confetti({ particleCount: 80, angle: 120, spread: 70, origin: { x: 1 }, colors }), 500);
+      setTimeout(
+        () => confetti({ particleCount: 80, angle: 60, spread: 70, origin: { x: 0 }, colors }),
+        300,
+      );
+      setTimeout(
+        () => confetti({ particleCount: 80, angle: 120, spread: 70, origin: { x: 1 }, colors }),
+        500,
+      );
     });
   }, []);
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-[60] grid place-items-center bg-overlay/80 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Order placed">
-      <motion.div initial={{ scale: 0.8, y: 30 }} animate={{ scale: 1, y: 0 }} transition={{ type: "spring", damping: 16 }} className="w-full max-w-md rounded-md bg-background p-8 text-center shadow-pop">
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      className="fixed inset-0 z-[60] grid place-items-center bg-overlay/80 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Order placed"
+    >
+      <motion.div
+        initial={{ scale: 0.8, y: 30 }}
+        animate={{ scale: 1, y: 0 }}
+        transition={{ type: "spring", damping: 16 }}
+        className="w-full max-w-md rounded-md bg-background p-8 text-center shadow-pop"
+      >
         <svg viewBox="0 0 52 52" className="mx-auto h-24 w-24">
-          <circle cx="26" cy="26" r="24" fill="none" stroke="#16a34a" strokeWidth="3" strokeDasharray="151" strokeDashoffset="151" style={{ animation: "draw 0.6s ease-out forwards" }} />
-          <path d="M14 27l8 8 16-16" fill="none" stroke="#16a34a" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="40" strokeDashoffset="40" style={{ animation: "draw 0.4s 0.55s ease-out forwards" }} />
+          <circle
+            cx="26"
+            cy="26"
+            r="24"
+            fill="none"
+            stroke="#16a34a"
+            strokeWidth="3"
+            strokeDasharray="151"
+            strokeDashoffset="151"
+            style={{ animation: "draw 0.6s ease-out forwards" }}
+          />
+          <path
+            d="M14 27l8 8 16-16"
+            fill="none"
+            stroke="#16a34a"
+            strokeWidth="4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeDasharray="40"
+            strokeDashoffset="40"
+            style={{ animation: "draw 0.4s 0.55s ease-out forwards" }}
+          />
         </svg>
         <h2 className="mt-4 text-2xl font-black">Order Placed Successfully! 🎉</h2>
-        <p className="mt-2 text-sm text-muted-foreground">Thank you for shopping with Incartion.</p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Thank you for shopping with Incarnation.
+        </p>
         <div className="mt-5 space-y-1 rounded-sm bg-secondary p-4 text-sm">
-          <p className="flex justify-between"><span>Order ID</span><b>{order.id}</b></p>
-          <p className="flex justify-between"><span>Amount</span><b>{inr(order.bill.total)}</b></p>
-          <p className="flex justify-between"><span>Est. delivery</span><b>{format(addDays(new Date(order.createdAt), 6), "EEE, dd MMM")}</b></p>
+          <p className="flex justify-between">
+            <span>Order ID</span>
+            <b>{order.id}</b>
+          </p>
+          <p className="flex justify-between">
+            <span>Amount</span>
+            <b>{inr(order.bill.total)}</b>
+          </p>
+          <p className="flex justify-between">
+            <span>Est. delivery</span>
+            <b>{format(addDays(new Date(order.createdAt), 6), "EEE, dd MMM")}</b>
+          </p>
         </div>
         <div className="mt-6 grid gap-2 sm:grid-cols-2">
           <Button onClick={() => onClose("/orders")}>View my orders</Button>
-          <Button variant="outline" onClick={() => onClose("/")}>Continue shopping</Button>
+          <Button variant="outline" onClick={() => onClose("/")}>
+            Continue shopping
+          </Button>
         </div>
       </motion.div>
     </motion.div>
@@ -107,7 +193,10 @@ function Checkout() {
     type: (it.label === "Work" ? "Work" : "Home") as "Home" | "Work",
     isDefault: it.isDefault,
   }));
-  const saveAddr = async (_userId: string, a: Omit<(typeof addresses)[number], "id"> & { id?: string }) => {
+  const saveAddr = async (
+    _userId: string,
+    a: Omit<(typeof addresses)[number], "id"> & { id?: string },
+  ) => {
     const res = await createAddress.mutateAsync({
       label: a.type,
       name: a.name,
@@ -121,6 +210,7 @@ function Checkout() {
     });
     return { ...a, id: String(res.item.id) };
   };
+
   const placeOrder = useOrders((s) => s.place);
   const clearCart = useCart((s) => s.clear);
   const { lines, bill, code, couponRes } = useCartSummary();
@@ -129,35 +219,50 @@ function Checkout() {
   const [sel, setSel] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [m, setM] = useState<M>("upi");
-  const [pay, setPay] = useState({ upi: "", card: "", exp: "", cvv: "", bank: "SBI", wallet: "Paytm", gstin: "" });
+  const [paymentPlan, setPaymentPlan] = useState<"full" | "half">("full");
+  const hasCustomProduct = lines.some(({ p }) => !p.isExclusive);
+  const payNow =
+    hasCustomProduct && paymentPlan === "half" ? Math.round(bill.total * 0.5) : bill.total;
+  const [pay, setPay] = useState({
+    upi: "",
+    card: "",
+    exp: "",
+    cvv: "",
+    bank: "SBI",
+    wallet: "Paytm",
+    gstin: "",
+  });
   const [err, setErr] = useState("");
   const [state, setState] = useState<"idle" | "processing" | "failed">("idle");
-   const [done, setDone] = useState<Order | null>(null);
+  const [done, setDone] = useState<Order | null>(null);
   const [paying, setPaying] = useState(false);
   const [showSummary, setShowSummary] = useState(false);
+  const { createOrder } = useOrderMutations();
 
   useEffect(() => {
     if (!sel && addresses.length) setSel((addresses.find((a) => a.isDefault) ?? addresses[0]).id);
   }, [addresses.length]);
-  useEffect(() => { if (!addresses.length) setAdding(true); }, []);
+  useEffect(() => {
+    if (!addresses.length) setAdding(true);
+  }, []);
 
-    if (!lines.length && !done && !paying)
+  if (!lines.length && !done && !paying)
     return (
       <div className="py-24 text-center">
         <p className="text-xl font-black">Your bag is empty</p>
-        <Button asChild className="mt-6"><Link to="/products">Shop now</Link></Button>
+        <Button asChild className="mt-6">
+          <Link to="/products">Shop now</Link>
+        </Button>
       </div>
     );
 
-   const validate = () => "";
-
-  const { createOrder } = useOrderMutations();
+  const validate = () => "";
 
   const submit = async () => {
     const e = validate();
     setErr(e);
     if (e) return;
-      setPaying(true);
+    setPaying(true);
     setState("processing");
     try {
       await pendingPaymentGateway.initiate(m, bill.total);
@@ -172,9 +277,14 @@ function Checkout() {
           ? crypto.randomUUID()
           : `ord-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-          const preparedItems = await Promise.all(
+      const preparedItems = await Promise.all(
         lines.map(async ({ item, p }) => {
-          let artworkPayload: { name: string; mimeType: string; objectKey: string; sizeBytes: number } | null = null;
+          let artworkPayload: {
+            name: string;
+            mimeType: string;
+            objectKey: string;
+            sizeBytes: number;
+          } | null = null;
           if (item.artwork?.dataUrl) {
             const blobRes = await fetch(item.artwork.dataUrl);
             const blob = await blobRes.blob();
@@ -207,6 +317,31 @@ function Checkout() {
         }),
       );
 
+      const loaded = await loadRazorpayScript();
+      if (!loaded) throw new Error("Could not load Razorpay checkout");
+      const rzp = await createRazorpayOrderFn({ data: payNow });
+      const razorpayPaymentId = await new Promise<string>((resolve, reject) => {
+        const RazorpayCtor = (
+          window as unknown as {
+            Razorpay: new (opts: Record<string, unknown>) => { open: () => void };
+          }
+        ).Razorpay;
+        const instance = new RazorpayCtor({
+          key: rzp.keyId,
+          amount: rzp.amount,
+          currency: rzp.currency,
+          name: "Incartion",
+          description: "Uniforms & Apparel Order",
+          order_id: rzp.razorpayOrderId,
+          prefill: { name: user.name, email: user.email, contact: address.mobile },
+          handler: (response: { razorpay_payment_id: string }) => {
+            resolve(response.razorpay_payment_id);
+          },
+          modal: { ondismiss: () => reject(new Error("Payment cancelled")) },
+        });
+        instance.open();
+      });
+
       const res = await createOrder.mutateAsync({
         idempotencyKey,
         shippingAddress: {
@@ -220,37 +355,12 @@ function Checkout() {
         },
         paymentMethod: paymentMap[m],
         couponCode: couponRes?.ok && code ? code : undefined,
+        razorpayPaymentId,
+        paymentPlan: hasCustomProduct ? paymentPlan : "full",
         items: preparedItems,
       });
 
-                const created = (res as { item: Record<string, unknown> }).item;
-      const loaded = await loadRazorpayScript();
-      if (!loaded) throw new Error("Could not load Razorpay checkout");
-      const rzp = await createRazorpayOrderFn({ data: String(created.id) });
-      await new Promise<void>((resolve, reject) => {
-        const RazorpayCtor = (window as unknown as { Razorpay: new (opts: Record<string, unknown>) => { open: () => void } }).Razorpay;
-        const instance = new RazorpayCtor({
-          key: rzp.keyId,
-          amount: rzp.amount,
-          currency: rzp.currency,
-          name: "Incartion",
-          description: `Order ${String(created.orderNumber ?? created.id)}`,
-          order_id: rzp.razorpayOrderId,
-          prefill: { name: user.name, email: user.email, contact: address.mobile },
-          handler: async (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
-            try {
-              await verifyRazorpayPaymentFn({
-                data: { orderId: String(created.id), ...response },
-              });
-              resolve();
-            } catch (err) {
-              reject(err);
-            }
-          },
-          modal: { ondismiss: () => reject(new Error("Payment cancelled")) },
-        });
-        instance.open();
-      });
+      const created = (res as { item: Record<string, unknown> }).item;
 
       const now = String(created.createdAt ?? new Date().toISOString());
       const detail =
@@ -293,9 +403,9 @@ function Checkout() {
         cancelled: false,
         reviewed: [],
       };
-            setState("idle");
+      setState("idle");
       setDone(order);
-       } catch (error) {
+    } catch (error) {
       setPaying(false);
       setState("idle");
       toast.error(error instanceof Error ? error.message : "Failed to place order");
@@ -304,22 +414,40 @@ function Checkout() {
 
   const summary = (
     <div className="rounded-sm border p-4">
-      <button className="flex w-full items-center justify-between lg:pointer-events-none" onClick={() => setShowSummary((v) => !v)}>
+      <button
+        className="flex w-full items-center justify-between lg:pointer-events-none"
+        onClick={() => setShowSummary((v) => !v)}
+      >
         <span className="eyebrow">Order summary ({bill.qty} pcs)</span>
-        <span className="flex items-center gap-1 font-black lg:hidden">{inr(bill.total)} <ChevronDown className={cn("h-4 w-4 transition", showSummary && "rotate-180")} /></span>
+        <span className="flex items-center gap-1 font-black lg:hidden">
+          {inr(bill.total)}{" "}
+          <ChevronDown className={cn("h-4 w-4 transition", showSummary && "rotate-180")} />
+        </span>
       </button>
       <div className={cn("mt-3", !showSummary && "hidden lg:block")}>
         <ul className="mb-3 space-y-2 border-b pb-3">
           {lines.map(({ item, p, line }) => {
             const liveOpts = (p as unknown as { printOptions?: typeof PRINT_OPTIONS }).printOptions;
             const opts = liveOpts && liveOpts.length > 0 ? liveOpts : PRINT_OPTIONS;
-            const printLabels = (item.printOptions ?? []).filter((id) => id !== "none").map((id) => opts.find((option) => option.id === id)?.label ?? id);
-                        return (
+            const printLabels = (item.printOptions ?? [])
+              .filter((id) => id !== "none")
+              .map((id) => opts.find((option) => option.id === id)?.label ?? id);
+            return (
               <li key={item.key} className="flex gap-2 text-sm">
                 <img src={p.images[0]} alt="" className="h-12 w-10 rounded-sm object-cover" />
-                <span className="min-w-0 flex-1 truncate">{p.name}<span className="block text-xs text-muted-foreground">{line.qty} pcs</span>
-                  {printLabels.length > 0 && <span className="block truncate text-xs text-muted-foreground">{printLabels.join(", ")}</span>}
-                  {item.artwork && <span className="block truncate text-xs text-muted-foreground">Artwork: {item.artwork.name}</span>}
+                <span className="min-w-0 flex-1 truncate">
+                  {p.name}
+                  <span className="block text-xs text-muted-foreground">{line.qty} pcs</span>
+                  {printLabels.length > 0 && (
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {printLabels.join(", ")}
+                    </span>
+                  )}
+                  {item.artwork && (
+                    <span className="block truncate text-xs text-muted-foreground">
+                      Artwork: {item.artwork.name}
+                    </span>
+                  )}
                 </span>
                 <span className="font-bold">{inr(line.subtotal + line.printCharges)}</span>
               </li>
@@ -340,69 +468,169 @@ function Checkout() {
             <section>
               <div className="mb-4 flex items-center justify-between">
                 <h1 className="text-lg font-black">Select delivery address</h1>
-                {!adding && <Button variant="outline" size="sm" onClick={() => setAdding(true)}><Plus /> Add new</Button>}
+                {!adding && (
+                  <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
+                    <Plus /> Add new
+                  </Button>
+                )}
               </div>
               {adding && (
                 <div className="mb-4 rounded-sm border p-4">
                   <AddressForm
                     onCancel={addresses.length ? () => setAdding(false) : undefined}
-                                        onSave={async (a) => { const s = await saveAddr(user.id, a); setSel(s.id); setAdding(false); toast.success("Address saved"); }}
+                    onSave={async (a) => {
+                      const s = await saveAddr(user.id, a);
+                      setSel(s.id);
+                      setAdding(false);
+                      toast.success("Address saved");
+                    }}
                   />
                 </div>
               )}
               <div className="space-y-3">
-                {addresses.map((a) => <AddressCard key={a.id} a={a} selected={sel === a.id} onSelect={() => setSel(a.id)} />)}
+                {addresses.map((a) => (
+                  <AddressCard
+                    key={a.id}
+                    a={a}
+                    selected={sel === a.id}
+                    onSelect={() => setSel(a.id)}
+                  />
+                ))}
               </div>
-              <Button className="mt-6 w-full sm:w-auto" disabled={!sel || adding} onClick={() => setStep(2)}>Continue to payment</Button>
-              {!sel && !adding && <p className="mt-2 text-xs text-destructive">Please add or select an address to continue.</p>}
+              <Button
+                className="mt-6 w-full sm:w-auto"
+                disabled={!sel || adding}
+                onClick={() => setStep(2)}
+              >
+                Continue to payment
+              </Button>
+              {!sel && !adding && (
+                <p className="mt-2 text-xs text-destructive">
+                  Please add or select an address to continue.
+                </p>
+              )}
             </section>
           ) : (
             <section>
               <div className="mb-4 flex items-center justify-between gap-3 rounded-sm bg-secondary p-3 text-sm">
-                <span className="min-w-0 truncate">Deliver to: <b>{addresses.find((a) => a.id === sel)?.name}</b>, {addresses.find((a) => a.id === sel)?.pincode}</span>
-                <button onClick={() => setStep(1)} className="shrink-0 text-xs font-bold text-primary">CHANGE</button>
+                <span className="min-w-0 truncate">
+                  Deliver to: <b>{addresses.find((a) => a.id === sel)?.name}</b>,{" "}
+                  {addresses.find((a) => a.id === sel)?.pincode}
+                </span>
+                <button
+                  onClick={() => setStep(1)}
+                  className="shrink-0 text-xs font-bold text-primary"
+                >
+                  CHANGE
+                </button>
               </div>
               <h1 className="mb-3 text-lg font-black">Choose payment mode</h1>
               <div className="grid overflow-hidden rounded-sm border md:grid-cols-[220px_1fr]">
                 <div className="flex overflow-x-auto border-b bg-secondary md:block md:border-b-0 md:border-r">
                   {methods.map((x) => (
-                    <button key={x.id} onClick={() => { setM(x.id); setErr(""); }} className={cn("flex min-h-12 shrink-0 items-center gap-2 px-4 text-left text-sm font-bold md:w-full", m === x.id ? "bg-background text-primary md:border-l-4 md:border-primary" : "text-muted-foreground")}>
+                    <button
+                      key={x.id}
+                      onClick={() => {
+                        setM(x.id);
+                        setErr("");
+                      }}
+                      className={cn(
+                        "flex min-h-12 shrink-0 items-center gap-2 px-4 text-left text-sm font-bold md:w-full",
+                        m === x.id
+                          ? "bg-background text-primary md:border-l-4 md:border-primary"
+                          : "text-muted-foreground",
+                      )}
+                    >
                       <x.i className="h-4 w-4 shrink-0" /> {x.l}
                     </button>
                   ))}
                 </div>
-                                <div className="space-y-4 p-5">
+                <div className="space-y-4 p-5">
                   <p className="text-sm text-muted-foreground">
-                    Click <b>Pay {inr(bill.total)}</b> below to complete your payment securely via Razorpay (UPI, Cards, Net Banking &amp; Wallets).
+                    Click <b>Pay {inr(bill.total)}</b> below to complete your payment securely via
+                    Razorpay (UPI, Cards, Net Banking &amp; Wallets).
                   </p>
+
                   {err && <p className="text-sm text-destructive">{err}</p>}
-                  <Button className="w-full" size="lg" onClick={submit}>{`Pay ${inr(bill.total)}`}</Button>
-                  <p className="flex items-center justify-center gap-1 text-xs text-muted-foreground"><ShieldCheck className="h-4 w-4 text-success" /> Secured by Razorpay</p>
+                  
+                  {hasCustomProduct && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setPaymentPlan("full")}
+                        className={cn(
+                          "rounded-sm border p-3 text-left text-xs font-bold",
+                          paymentPlan === "full"
+                            ? "border-primary bg-primary/5 text-primary"
+                            : "border-border",
+                        )}
+                      >
+                        Full Payment (100%)
+                        <span className="mt-0.5 block text-sm font-black">{inr(bill.total)}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPaymentPlan("half")}
+                        className={cn(
+                          "rounded-sm border p-3 text-left text-xs font-bold",
+                          paymentPlan === "half"
+                            ? "border-primary bg-primary/5 text-primary"
+                            : "border-border",
+                        )}
+                      >
+                        50% Advance Payment
+                        <span className="mt-0.5 block text-sm font-black">
+                          {inr(Math.round(bill.total * 0.5))}
+                        </span>
+                      </button>
+                    </div>
+                  )}
+                  <Button
+                    className="w-full"
+                    size="lg"
+                    onClick={submit}
+                  >{`Pay ${inr(payNow)}`}</Button>
+                  <p className="flex items-center justify-center gap-1 text-xs text-muted-foreground">
+                    <ShieldCheck className="h-4 w-4 text-success" /> Secured by Razorpay
+                  </p>
                 </div>
               </div>
             </section>
           )}
         </div>
-        <aside className="order-first lg:order-none lg:sticky lg:top-24 lg:self-start">{summary}</aside>
+        <aside className="order-first lg:order-none lg:sticky lg:top-24 lg:self-start">
+          {summary}
+        </aside>
       </div>
 
       <AnimatePresence>
         {state !== "idle" && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[60] grid place-items-center bg-overlay/70 p-4">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[60] grid place-items-center bg-overlay/70 p-4"
+          >
             <div className="w-full max-w-sm rounded-md bg-background p-8 text-center">
               {state === "processing" ? (
                 <>
                   <Loader2 className="mx-auto h-12 w-12 animate-spin text-primary" />
                   <p className="mt-4 font-black">Processing your payment…</p>
-                  <p className="text-sm text-muted-foreground">Please don't close or refresh this page.</p>
+                  <p className="text-sm text-muted-foreground">
+                    Please don't close or refresh this page.
+                  </p>
                 </>
               ) : (
                 <>
                   <AlertTriangle className="mx-auto h-12 w-12 text-destructive" />
                   <p className="mt-4 font-black">Payment failed</p>
-                  <p className="text-sm text-muted-foreground">Your bank declined the transaction. No money was deducted.</p>
+                  <p className="text-sm text-muted-foreground">
+                    Your bank declined the transaction. No money was deducted.
+                  </p>
                   <div className="mt-5 grid grid-cols-2 gap-2">
-                    <Button variant="outline" onClick={() => setState("idle")}>Change mode</Button>
+                    <Button variant="outline" onClick={() => setState("idle")}>
+                      Change mode
+                    </Button>
                     <Button onClick={submit}>Retry</Button>
                   </div>
                 </>
@@ -411,7 +639,15 @@ function Checkout() {
           </motion.div>
         )}
       </AnimatePresence>
-            {done && <SuccessModal order={done} onClose={(to) => { clearCart(); navigate({ to }); }} />}
+      {done && (
+        <SuccessModal
+          order={done}
+          onClose={(to) => {
+            clearCart();
+            navigate({ to });
+          }}
+        />
+      )}
     </Container>
   );
 }

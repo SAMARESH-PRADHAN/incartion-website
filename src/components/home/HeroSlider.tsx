@@ -79,7 +79,7 @@ function Hanger3D() {
         />
         <div className="absolute left-1/2 top-[-34px] h-10 w-10 -translate-x-1/2 rounded-full border-4 border-background border-b-transparent" />
         <span className="absolute inset-x-0 top-1/2 text-center text-xs font-black tracking-[0.3em] text-primary-foreground">
-          INCARTION
+          INCARNATION
         </span>
       </div>
     </div>

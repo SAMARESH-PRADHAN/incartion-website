@@ -11,10 +11,10 @@ import { useSession, useUI, useWishlist } from "@/store";
 export const Route = createFileRoute("/wishlist")({
   head: () => ({
     meta: [
-      { title: "My Wishlist — Incartion" },
+      { title: "My Wishlist — Incarnation" },
       { name: "description", content: "Uniforms and garments you saved for later." },
-      { property: "og:title", content: "My Wishlist — Incartion" },
-      { property: "og:description", content: "Your saved Incartion products." },
+      { property: "og:title", content: "My Wishlist — Incarnation" },
+      { property: "og:description", content: "Your saved Incarnation products." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
