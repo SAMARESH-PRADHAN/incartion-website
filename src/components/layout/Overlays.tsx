@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { AuthForm } from "@/components/auth/AuthForm";
+import { AuthShell } from "@/components/auth/AuthShell";
 import { useCart, useQuotes, useUI } from "@/store";
 import { getProductById } from "@/data/products";
 import { categories } from "@/data/categories";
@@ -22,16 +23,12 @@ export function LoginModal() {
   const close = useUI((s) => s.closeLogin);
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="max-w-md overflow-hidden rounded-md p-0">
-        <div className="bg-brand px-6 py-6 text-primary-foreground">
-          <DialogHeader>
-            <DialogTitle className="text-2xl font-black">Welcome to Incartion</DialogTitle>
-            <DialogDescription className="text-primary-foreground/90">
-              Login to add to bag, track orders & get exclusive bulk prices.
-            </DialogDescription>
-          </DialogHeader>
-        </div>
-        <div className="px-6 pb-6">
+      <DialogContent className="max-h-[94dvh] w-[calc(100%-1.5rem)] max-w-4xl gap-0 overflow-y-auto rounded-2xl sm:rounded-2xl border-0 p-0 max-md:[&>button]:text-white">
+        <DialogHeader className="sr-only">
+          <DialogTitle>Login or sign up</DialogTitle>
+          <DialogDescription>Login to add to bag, track orders and get exclusive bulk prices.</DialogDescription>
+        </DialogHeader>
+        <AuthShell>
           <AuthForm
             onSuccess={() => {
               const pending = useUI.getState().pending;
@@ -39,7 +36,7 @@ export function LoginModal() {
               setTimeout(() => pending?.(), 50);
             }}
           />
-        </div>
+        </AuthShell>
       </DialogContent>
     </Dialog>
   );

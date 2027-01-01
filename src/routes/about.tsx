@@ -17,9 +17,9 @@ import factory4 from "@/assets/wo-4.avif";
 export const Route = createFileRoute("/about")({
   head: () => ({
     meta: [
-      { title: "About Incartion — Uniform makers from Bhubaneswar" },
-      { name: "description", content: "Our story, mission and manufacturing process. Incartion makes uniforms in Bhubaneswar, Odisha for clients across India." },
-      { property: "og:title", content: "About Incartion" },
+      { title: "About Incarnation — Uniform makers from Bhubaneswar" },
+      { name: "description", content: "Our story, mission and manufacturing process. Incarnation makes uniforms in Bhubaneswar, Odisha for clients across India." },
+      { property: "og:title", content: "About Incarnation" },
       { property: "og:description", content: "Uniforms crafted in Bhubaneswar, from 1 piece to bulk." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -72,12 +72,12 @@ function About() {
   return (
     <div>
       <section className="relative overflow-hidden">
-        <img src={bulk} alt="Incartion warehouse" className="absolute inset-0 h-full w-full object-cover" />
+        <img src={bulk} alt="Incarnation warehouse" className="absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-hero-shade" />
         <Container className="relative py-24 text-primary-foreground sm:py-32">
           <p className="eyebrow text-accent">Our story</p>
           <h1 className="mt-2 max-w-2xl text-4xl font-black sm:text-5xl">Stitching India's workforce together — from Odisha.</h1>
-          <p className="mt-4 max-w-xl opacity-90">Incartion began with one belief: every team, whether 1 person or 10,000, deserves uniforms that fit well, last long and carry their brand with pride.</p>
+          <p className="mt-4 max-w-xl opacity-90">Incarnation began with one belief: every team, whether 1 person or 10,000, deserves uniforms that fit well, last long and carry their brand with pride.</p>
         </Container>
       </section>
 
@@ -118,7 +118,7 @@ function About() {
         <div>
           <SectionTitle eyebrow="Bhubaneswar" title="Our factory" />
           <div className="grid grid-cols-2 gap-2">
-            {[factory1, factory2, factory3, factory4].map((src, i) => <img key={i} src={src} alt="Incartion facility" loading="lazy" className="aspect-square w-full rounded-sm object-cover" />)}
+            {[factory1, factory2, factory3, factory4].map((src, i) => <img key={i} src={src} alt="Incarnation facility" loading="lazy" className="aspect-square w-full rounded-sm object-cover" />)}
           </div>
         </div>
       </Container>

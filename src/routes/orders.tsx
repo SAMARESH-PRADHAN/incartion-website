@@ -28,9 +28,12 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { useQueryClient } from "@tanstack/react-query";
+import { createRazorpayOrderFn, payRestOrderFn } from "@/lib/api/orders.server";
 import { inr, PRINT_OPTIONS } from "@/lib/pricing";
 import { ORDER_STEPS, useOrders, useSession, type Order, type OrderItem } from "@/store";
 import { useCartMutations, useDbOrders, useOrderMutations } from "@/lib/api/use-account-data";
+import { useStoreProducts } from "@/lib/api/use-store-data";
 import { submitReviewFn } from "@/lib/api/engagement.server";
 import { downloadInvoice } from "@/lib/invoice";
 import { cn } from "@/lib/utils";
@@ -39,12 +42,12 @@ import { motion } from "framer-motion";
 export const Route = createFileRoute("/orders")({
   head: () => ({
     meta: [
-      { title: "My Orders — Incartion" },
+      { title: "My Orders — Incarnation" },
       {
         name: "description",
-        content: "Track your Incartion orders, download GST invoices and review products.",
+        content: "Track your Incarnation orders, download GST invoices and review products.",
       },
-      { property: "og:title", content: "My Orders — Incartion" },
+      { property: "og:title", content: "My Orders — Incarnation" },
       { property: "og:description", content: "Track orders, download invoices and leave reviews." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -155,9 +158,23 @@ const STATUS_INDEX: Record<string, number> = {
   Delivered: 5,
 };
 
+function loadRazorpayScript(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if ((window as unknown as { Razorpay?: unknown }).Razorpay) return resolve(true);
+    const s = document.createElement("script");
+    s.src = "https://checkout.razorpay.com/v1/checkout.js";
+    s.onload = () => resolve(true);
+    s.onerror = () => resolve(false);
+    document.body.appendChild(s);
+  });
+}
+
 function OrdersPage() {
   const user = useSession((s) => s.user)!;
+  const queryClient = useQueryClient();
   const { data: dbOrders } = useDbOrders(Boolean(user));
+    const { data: productsData } = useStoreProducts({ pageSize: "100" });
+  const mrpById = new Map((productsData?.items ?? []).map((p) => [String(p.id), Number(p.mrp)]));
   const { cancelOrder } = useOrderMutations();
   const orders: Order[] = (dbOrders?.items ?? []).map((row) => {
     const r = row as Record<string, unknown>;
@@ -189,6 +206,9 @@ function OrdersPage() {
           ? (custom.printOptionIds as string[])
           : ["none"],
         printCharges: printUnit * qty,
+                code: String(it.productCode ?? ""),
+                
+        mrp: Number(custom.mrp ?? 0) || mrpById.get(String(it.productId)) || 0,
       };
     });
     return {
@@ -207,7 +227,10 @@ function OrdersPage() {
         type: "Home",
         isDefault: false,
       },
-      payment: { method: "Order", detail: statusStr },
+          payment: {
+        method: String(r.paymentStatus ?? "pending"),
+      detail: `${statusStr}${r.paymentStatus === "partial" ? ` · Paid ${inr(Number(r.amountPaid ?? 0))}` : ""}`,
+      },
       bill: {
         qty: Number(r.quantity ?? 0),
         productDiscount: 0,
@@ -340,14 +363,21 @@ function OrdersPage() {
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="text-lg font-black">{inr(o.bill.total)}</span>
-                    <span
-                      className={cn(
-                        "rounded-full px-3 py-1 text-xs font-black uppercase tracking-wide text-white",
-                        o.cancelled ? "bg-red-500" : delivered ? "bg-emerald-500" : "bg-gold",
-                      )}
-                    >
-                      {o.cancelled ? "Cancelled" : ORDER_STEPS[o.status]}
-                    </span>
+                                      <span
+                    className={cn(
+                      "rounded-full px-3 py-1 text-xs font-black uppercase tracking-wide text-white",
+                      o.payment.method === "paid"
+                        ? "bg-emerald-600"
+                        : o.payment.method === "partial"
+                          ? "bg-amber-500"
+                          : "bg-neutral-600",
+                    )}
+                  >
+                    {o.payment.method === "paid" ? "Paid" : o.payment.method === "partial" ? "Partial Paid" : "Pending"}
+                  </span>
+                  <span className={cn("rounded-full px-3 py-1 text-xs font-black uppercase tracking-wide text-white", o.cancelled ? "bg-red-500" : delivered ? "bg-emerald-500" : "bg-gold")}>
+                    {o.cancelled ? "Cancelled" : ORDER_STEPS[o.status]}
+                  </span>
                   </div>
                 </header>
                 <span className="block h-0.5 bg-gold" />
@@ -429,9 +459,39 @@ function OrdersPage() {
                       <XCircle /> Cancel order
                     </Button>
                   )} */}
-                    <Button size="sm" variant="outline" onClick={() => reorder(o)}>
-                      <RotateCw /> Reorder
+                                   {o.payment.method === "partial" && (
+                    <Button
+                      size="sm"
+                      className="bg-emerald-600 text-white hover:bg-emerald-700"
+                      onClick={async () => {
+                        const rawRow = (dbOrders?.items ?? []).find((x) => String((x as Record<string, unknown>).id) === o.address.id) as Record<string, unknown> | undefined;
+                        const paid = Number(rawRow?.amountPaid ?? 0);
+                        const due = Math.max(0, o.bill.total - paid);
+                        if (due <= 0) return;
+                        const loaded = await loadRazorpayScript();
+                        if (!loaded) return toast.error("Could not load Razorpay");
+                        const rzp = await createRazorpayOrderFn({ data: due });
+                        const RazorpayCtor = (window as unknown as { Razorpay: new (opts: Record<string, unknown>) => { open: () => void } }).Razorpay;
+                        new RazorpayCtor({
+                          key: rzp.keyId,
+                          amount: rzp.amount,
+                          currency: rzp.currency,
+                          name: "Incartion",
+                          description: `Remaining payment for #${o.id}`,
+                          order_id: rzp.razorpayOrderId,
+                          prefill: { name: user.name, email: user.email, contact: o.address.mobile },
+                          handler: async (resp: { razorpay_payment_id: string }) => {
+                            await payRestOrderFn({ data: { orderId: o.address.id, razorpayPaymentId: resp.razorpay_payment_id } });
+                            toast.success("Remaining payment completed!");
+                            void queryClient.invalidateQueries({ queryKey: ["orders"] });
+                          },
+                        }).open();
+                      }}
+                    >
+                      Pay Rest
                     </Button>
+                  )}
+                  <Button size="sm" variant="outline" onClick={() => reorder(o)}><RotateCw /> Reorder</Button>
                   </div>
                 </div>
               </motion.article>

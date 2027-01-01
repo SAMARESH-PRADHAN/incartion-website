@@ -13,9 +13,9 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/contact")({
   head: () => ({
     meta: [
-      { title: "Contact Incartion — Bhubaneswar, Odisha" },
-      { name: "description", content: "Call, email or visit Incartion in Bhubaneswar. Get help with orders, bulk quotes and customisation." },
-      { property: "og:title", content: "Contact Incartion" },
+      { title: "Contact Incarnation — Bhubaneswar, Odisha" },
+      { name: "description", content: "Call, email or visit Incarnation in Bhubaneswar. Get help with orders, bulk quotes and customisation." },
+      { property: "og:title", content: "Contact Incarnation" },
       { property: "og:description", content: "Reach our Bhubaneswar team for orders and bulk quotes." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -29,7 +29,7 @@ const faqs = [
   ["Can you add our company logo?", "Yes — embroidery or printing. Add a note on the product page or request a quote for 25+ pieces."],
   ["How long does delivery take?", "Ready stock ships in 2–3 days. Customised orders take 7–14 days depending on quantity."],
   ["Do you provide GST invoices?", "Yes, every order includes a GST invoice you can download from My Orders once delivered."],
-  ["What is your return policy?", "Final Sale / No Returns: As garments are manufactured and customized to order, Incartion does not accept returns or exchanges except for proven transit damage or manufacturing defects reported within 48 hours."],
+  ["What is your return policy?", "Final Sale / No Returns: As garments are manufactured and customized to order, Incarnation does not accept returns or exchanges except for proven transit damage or manufacturing defects reported within 48 hours."],
 ];
 
 function Contact() {
@@ -46,7 +46,7 @@ function Contact() {
     setErr(er);
     if (Object.keys(er).length) return;
       add(f);
-    const msg = `Hello Incartion,\nName: ${f.name}\nEmail: ${f.email}\nPhone: ${f.phone || "N/A"}\nSubject: ${f.subject || "General"}\nMessage: ${f.message}`;
+    const msg = `Hello Incarnation,\nName: ${f.name}\nEmail: ${f.email}\nPhone: ${f.phone || "N/A"}\nSubject: ${f.subject || "General"}\nMessage: ${f.message}`;
     window.open(`https://wa.me/919348921991?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
     toast.success("Opening WhatsApp…");
     setF({ name: "", email: "", phone: "", subject: "", message: "" });
@@ -92,7 +92,7 @@ function Contact() {
       </div>
       <div className="mt-8 overflow-hidden rounded-md border">
         <iframe
-          title="Incartion location in Bhubaneswar"
+          title="Incarnation location in Bhubaneswar"
           src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3743.438939404413!2d85.8050011!3d20.240622799999997!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3a19a700e3aaaaab%3A0x67e53e369e22813e!2sAselus%20Enterprises%20Pvt%20Ltd!5e0!3m2!1sen!2sin!4v1798324270512!5m2!1sen!2sin"
           className="h-80 w-full"
           loading="lazy"

@@ -15,9 +15,9 @@ import { motion } from "framer-motion";
 export const Route = createFileRoute("/addresses")({
   head: () => ({
     meta: [
-      { title: "My Addresses — Incartion" },
+      { title: "My Addresses — Incarnation" },
       { name: "description", content: "Manage your saved delivery addresses." },
-      { property: "og:title", content: "My Addresses — Incartion" },
+      { property: "og:title", content: "My Addresses — Incarnation" },
       { property: "og:description", content: "Add, edit and set default delivery addresses." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

@@ -1,7 +1,18 @@
 import { Link } from "@tanstack/react-router";
-import { Facebook, Instagram, Linkedin, Youtube, MapPin, Phone, Mail, ShieldCheck, Truck } from "lucide-react";
+import {
+  Facebook,
+  Instagram,
+  Linkedin,
+  Youtube,
+  MapPin,
+  Phone,
+  Mail,
+  ShieldCheck,
+  Truck,
+} from "lucide-react";
 import { categories } from "@/data/categories";
 import { Logo } from "./Logo";
+import { ParentCompany } from "./ParentCompany";
 
 // export function Footer() {
 //   return (
@@ -73,93 +84,158 @@ import { Logo } from "./Logo";
 
 export function Footer() {
   const head = "eyebrow mb-5 flex items-center gap-2 text-premium";
-  const link = "inline-block text-sm text-white/60 transition-all hover:translate-x-1 hover:text-premium";
+  const link =
+    "inline-block text-sm text-white/60 transition-all hover:translate-x-1 hover:text-premium";
   return (
     <footer className="relative mt-16 overflow-hidden bg-neutral-950 pb-20 text-white lg:pb-0">
       <div className="h-1 bg-gold" />
       <div className="pointer-events-none absolute -left-24 top-10 h-72 w-72 rounded-full bg-premium/10 blur-3xl" />
       <div className="pointer-events-none absolute -right-24 bottom-10 h-72 w-72 rounded-full bg-premium/10 blur-3xl" />
       <div className="relative mx-auto grid max-w-[1536px] gap-10 px-4 py-14 sm:px-6 md:grid-cols-2 lg:grid-cols-5">
-        <div className="lg:col-span-2">
-          <div className="[&>a>span:first-child]:bg-gold [&>a>span:first-child]:text-neutral-950">
-            <Logo />
-          </div>
+        <div className="lg:col-span-2 lg:row-span-2">
+          <Logo light />
           <p className="mt-4 max-w-sm text-sm text-white/60">
-            Garments for every team — from a single piece to 10,000. Custom logo embroidery, GST invoices and pan-India shipping from Bhubaneswar.
+            Garments for every team — from a single piece to 10,000. Custom logo embroidery, GST
+            invoices and pan-India shipping from Bhubaneswar.
           </p>
           <div className="mt-6 space-y-3 text-sm text-white/80">
-            <p className="flex gap-3"><MapPin className="h-4 w-4 shrink-0 text-premium" />Plot No. 192/944 (A), Ananta Vihar, Pokhariput
-Bhubaneswar, Odisha – 751020</p>
-            <p className="flex gap-3"><Phone className="h-4 w-4 shrink-0 text-premium" /> +91 93489 21991</p>
-            <p className="flex gap-3"><Mail className="h-4 w-4 shrink-0 text-premium" /> aseluspvtltd@gmail.com</p>
+            <p className="flex gap-3">
+              <MapPin className="h-4 w-4 shrink-0 text-premium" />
+              Plot No. 192/944 (A), Ananta Vihar, Pokhariput Bhubaneswar, Odisha – 751020
+            </p>
+            <p className="flex gap-3">
+              <Phone className="h-4 w-4 shrink-0 text-premium" /> +91 93489 21991
+            </p>
+            <p className="flex gap-3">
+              <Mail className="h-4 w-4 shrink-0 text-premium" /> aseluspvtltd@gmail.com
+            </p>
           </div>
           <div className="mt-6 flex gap-3">
             {[
-  { Icon: Facebook, href: "https://facebook.com/YOUR_PAGE", label: "Facebook" },
-  { Icon: Instagram, href: "https://instagram.com/YOUR_PAGE", label: "Instagram" },
-  { Icon: Linkedin, href: "https://linkedin.com/company/YOUR_PAGE", label: "LinkedIn" },
-  { Icon: Youtube, href: "https://youtube.com/@YOUR_CHANNEL", label: "YouTube" },
-].map(({ Icon: I, href, label }) => (
-  <a key={label} href={href} target="_blank" rel="noopener noreferrer" aria-label={label} className="grid h-10 w-10 place-items-center rounded-full border border-white/15 text-white/70 transition hover:border-premium hover:text-premium">
-    <I className="h-4 w-4" />
-  </a>
-))}
-              {/* <a key={i} href="#" aria-label="Social link" className="grid h-10 w-10 place-items-center rounded-full border border-white/15 text-white/80 transition-all hover:-translate-y-1 hover:border-premium hover:bg-premium hover:text-neutral-950">
+              { Icon: Facebook, href: "https://facebook.com/YOUR_PAGE", label: "Facebook" },
+              { Icon: Instagram, href: "https://instagram.com/YOUR_PAGE", label: "Instagram" },
+              { Icon: Linkedin, href: "https://linkedin.com/company/YOUR_PAGE", label: "LinkedIn" },
+              { Icon: Youtube, href: "https://youtube.com/@YOUR_CHANNEL", label: "YouTube" },
+            ].map(({ Icon: I, href, label }) => (
+              <a
+                key={label}
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={label}
+                className="grid h-10 w-10 place-items-center rounded-full border border-white/15 text-white/70 transition hover:border-premium hover:text-premium"
+              >
+                <I className="h-4 w-4" />
+              </a>
+            ))}
+            {/* <a key={i} href="#" aria-label="Social link" className="grid h-10 w-10 place-items-center rounded-full border border-white/15 text-white/80 transition-all hover:-translate-y-1 hover:border-premium hover:bg-premium hover:text-neutral-950">
                 <I className="h-4 w-4" />
               </a>
             ))} */}
           </div>
         </div>
-        <div>
-          <p className={head}><span className="h-px w-5 bg-premium" /> Shop</p>
+        <div className="lg:row-span-2">
+          <p className={head}>
+            <span className="h-px w-5 bg-premium" /> Shop
+          </p>
           <ul className="space-y-2.5">
             {categories.map((c) => (
-              <li key={c.slug}><Link to="/products" search={{ category: c.slug }} className={link}>{c.name}</Link></li>
+              <li key={c.slug}>
+                <Link to="/products" search={{ category: c.slug }} className={link}>
+                  {c.name}
+                </Link>
+              </li>
             ))}
           </ul>
         </div>
         <div>
-          <p className={head}><span className="h-px w-5 bg-premium" /> Company</p>
+          <p className={head}>
+            <span className="h-px w-5 bg-premium" /> Company
+          </p>
           <ul className="space-y-2.5">
-            <li><Link to="/about" className={link}>About Us</Link></li>
-            <li><Link to="/contact" className={link}>Contact Us</Link></li>
-            <li><Link to="/orders" className={link}>Track Orders</Link></li>
-            <li><Link to="/wishlist" className={link}>Wishlist</Link></li>
+            <li>
+              <Link to="/about" className={link}>
+                About Us
+              </Link>
+            </li>
+            <li>
+              <Link to="/contact" className={link}>
+                Contact Us
+              </Link>
+            </li>
+            <li>
+              <Link to="/orders" className={link}>
+                Track Orders
+              </Link>
+            </li>
+            <li>
+              <Link to="/wishlist" className={link}>
+                Wishlist
+              </Link>
+            </li>
           </ul>
         </div>
         <div>
-          <p className={head}><span className="h-px w-5 bg-premium" /> Policies</p>
+          <p className={head}>
+            <span className="h-px w-5 bg-premium" /> Policies
+          </p>
           <ul className="space-y-2.5">
-            <li><Link to="/policies/$page" params={{ page: "terms" }} className={link}>Terms of Use</Link></li>
-            <li><Link to="/policies/$page" params={{ page: "privacy" }} className={link}>Privacy Policy</Link></li>
-            <li><Link to="/policies/$page" params={{ page: "shipping" }} className={link}>Shipping Policy</Link></li>
-            <li><Link to="/policies/$page" params={{ page: "returns" }} className={link}>Returns & Refunds</Link></li>
+            <li>
+              <Link to="/policies/$page" params={{ page: "terms" }} className={link}>
+                Terms of Use
+              </Link>
+            </li>
+            <li>
+              <Link to="/policies/$page" params={{ page: "privacy" }} className={link}>
+                Privacy Policy
+              </Link>
+            </li>
+            <li>
+              <Link to="/policies/$page" params={{ page: "shipping" }} className={link}>
+                Shipping Policy
+              </Link>
+            </li>
+            <li>
+              <Link to="/policies/$page" params={{ page: "returns" }} className={link}>
+                Returns & Refunds
+              </Link>
+            </li>
           </ul>
         </div>
+        <ParentCompany />
       </div>
       <div className="relative border-t border-white/10">
         <div className="mx-auto flex max-w-[1536px] flex-col items-center justify-between gap-4 px-4 py-5 text-xs text-white/60 sm:px-6 md:flex-row">
           <div className="flex flex-wrap justify-center gap-5">
-            <span className="flex items-center gap-1.5"><ShieldCheck className="h-4 w-4 text-premium" /> 100% Secure payments</span>
-            <span className="flex items-center gap-1.5"><Truck className="h-4 w-4 text-premium" /> Pan-India delivery</span>
+            <span className="flex items-center gap-1.5">
+              <ShieldCheck className="h-4 w-4 text-premium" /> 100% Secure payments
+            </span>
+            <span className="flex items-center gap-1.5">
+              <Truck className="h-4 w-4 text-premium" /> Pan-India delivery
+            </span>
           </div>
-          <div className="flex flex-wrap justify-center gap-2">
+          {/* <div className="flex flex-wrap justify-center gap-2">
             {["UPI", "VISA", "MasterCard", "RuPay", "NetBanking", "COD"].map((p) => (
-              <span key={p} className="rounded-sm border border-white/15 bg-white/5 px-2 py-1 font-bold text-white/80">{p}</span>
+              <span
+                key={p}
+                className="rounded-sm border border-white/15 bg-white/5 px-2 py-1 font-bold text-white/80"
+              >
+                {p}
+              </span>
             ))}
-          </div>
-        <p>
-  © {new Date().getFullYear()} Incartion. Developed &amp; maintained by{" "}
-  <a
-    href="https://www.blackmoon-tech.com/"
-    target="_blank"
-    rel="noopener noreferrer"
-    className="font-bold text-premium hover:underline"
-  >
-    Blackmoon Technology
-  </a>
-  .
-</p>
+          </div> */}
+          <p>
+            © {new Date().getFullYear()} Incarnation. Developed &amp; maintained by{" "}
+            <a
+              href="https://www.blackmoon-tech.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-bold text-premium hover:underline"
+            >
+              Blackmoon Technology
+            </a>
+            .
+          </p>
         </div>
       </div>
     </footer>

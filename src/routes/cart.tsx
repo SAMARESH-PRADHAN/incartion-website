@@ -22,9 +22,9 @@ import { Stepper } from "@/components/common/Stepper";
 export const Route = createFileRoute("/cart")({
   head: () => ({
     meta: [
-      { title: "Shopping Bag — Incartion" },
+      { title: "Shopping Bag — Incarnation" },
       { name: "description", content: "Review your bag, apply coupons and place your uniform order." },
-      { property: "og:title", content: "Shopping Bag — Incartion" },
+      { property: "og:title", content: "Shopping Bag — Incarnation" },
       { property: "og:description", content: "Review items, apply coupons and checkout." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -85,7 +85,7 @@ const [draftNote, setDraftNote] = useState("");
                   <img src={p.images[0]} alt={p.name} className="h-32 w-24 rounded-sm object-cover sm:h-36 sm:w-28" />
                 </Link>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-black">INCARTION</p>
+                  <p className="text-sm font-black">INCARNATION</p>
                   <p className="truncate text-sm">{p.name}</p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {Object.entries(item.sizes).filter(([, v]) => v).map(([s, v]) => (

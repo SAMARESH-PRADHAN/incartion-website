@@ -30,9 +30,9 @@ export const Route = createFileRoute("/products")({
   }),
   head: () => ({
     meta: [
-      { title: "Shop Uniforms & Garments — Incartion" },
+      { title: "Shop Uniforms & Garments — Incarnation" },
       { name: "description", content: "Browse uniforms including scrubs, chef coats, blazers, industrial wear, security guard uniforms and T-shirts. Filter by category, price and material." },
-      { property: "og:title", content: "Shop Uniforms & Garments — Incartion" },
+      { property: "og:title", content: "Shop Uniforms & Garments — Incarnation" },
       { property: "og:description", content: "Filter by category, sub-category, price and fabric. Bulk pricing on every product." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -105,7 +105,7 @@ function ProductsPage() {
   }, [results.length, loading]);
 
   const single = f.cats.length === 1 ? getCategory(f.cats[0]) : undefined;
-  const title = search.exclusive ? "Incartion Exclusive" : single ? (f.subs.length === 1 ? `${single.name} ${getSubName(single.slug, f.subs[0])}` : single.name) : "All Products";
+  const title = search.exclusive ? "Incarnation Exclusive" : single ? (f.subs.length === 1 ? `${single.name} ${getSubName(single.slug, f.subs[0])}` : single.name) : "All Products";
   const chips = [
     ...f.cats.map((c) => ({ k: "cat" + c, l: getCategory(c)?.name ?? c, rm: () => update({ cats: f.cats.filter((x) => x !== c) }) })),
     ...f.subs.map((s) => ({ k: "sub" + s, l: categories.flatMap((c) => c.subs).find((x) => x.slug === s)?.name ?? s, rm: () => update({ subs: f.subs.filter((x) => x !== s) }) })),

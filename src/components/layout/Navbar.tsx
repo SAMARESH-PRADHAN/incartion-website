@@ -239,7 +239,7 @@ const bag = bill.qty;
               exclusiveActive && "ring-2 ring-premium ring-offset-2 ring-offset-background",
             )}
           >
-            <Sparkles className="h-4 w-4" /> Incartion Exclusive Product
+            <Sparkles className="h-4 w-4" /> Incarnation Exclusive Product
           </Link>
         </nav>
         <div className="ml-auto hidden min-w-0 max-w-md flex-1 md:block xl:max-w-[200px] 2xl:max-w-md">

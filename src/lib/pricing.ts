@@ -86,11 +86,11 @@ export function cartBill(lines: Line[], couponDiscount = 0): Bill {
   const mrpTotal = lines.reduce((a, l) => a + l.mrpTotal, 0);
   const subtotal = lines.reduce((a, l) => a + l.subtotal, 0);
   const printCharges = lines.reduce((a, l) => a + l.printCharges, 0);
-  const cd = Math.min(couponDiscount, subtotal);
-  const ratio = subtotal ? (subtotal - cd) / subtotal : 0;
-  const gst = Math.round(lines.reduce((a, l) => a + (l.subtotal * l.gstRate) / 100, 0) * ratio);
-  const taxable = subtotal - cd;
-  const delivery = qty === 0 ? 0 : taxable >= FREE_DELIVERY_MIN ? 0 : DELIVERY_FEE;
+  const itemsTotal = subtotal + printCharges;
+  const cd = Math.min(couponDiscount, itemsTotal);
+  const afterDiscount = Math.max(0, itemsTotal - cd);
+  const gst = Math.round(afterDiscount * 0.05);
+  const delivery = 0;
   return {
     qty,
     mrpTotal,
@@ -100,7 +100,7 @@ export function cartBill(lines: Line[], couponDiscount = 0): Bill {
     printCharges,
     gst,
     delivery,
-    total: taxable + gst + delivery + printCharges,
+    total: afterDiscount + gst,
     saved: mrpTotal - subtotal + cd,
   };
 }

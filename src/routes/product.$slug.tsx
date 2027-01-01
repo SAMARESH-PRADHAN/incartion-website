@@ -62,10 +62,10 @@ export const Route = createFileRoute("/product/$slug")({
     if (!p)
       return {
         meta: [
-          { title: "Product not found — Incartion" },
-          { name: "description", content: "This Incartion product could not be found." },
-          { property: "og:title", content: "Product not found — Incartion" },
-          { property: "og:description", content: "This Incartion product could not be found." },
+          { title: "Product not found — Incarnation" },
+          { name: "description", content: "This Incarnation product could not be found." },
+          { property: "og:title", content: "Product not found — Incarnation" },
+          { property: "og:description", content: "This Incarnation product could not be found." },
           { property: "og:type", content: "product" },
           { name: "twitter:card", content: "summary_large_image" },
           { name: "robots", content: "noindex" },
@@ -74,9 +74,9 @@ export const Route = createFileRoute("/product/$slug")({
     const d = `${p.name} at ₹${p.price} (${p.discountPercent}% OFF). Bulk pricing from ₹${p.bulkPricing[p.bulkPricing.length - 1]?.price ?? p.price}/pc. Custom logo available.`;
     return {
       meta: [
-        { title: `${p.name} — Incartion` },
+        { title: `${p.name} — Incarnation` },
         { name: "description", content: d },
-        { property: "og:title", content: `${p.name} — Incartion` },
+        { property: "og:title", content: `${p.name} — Incarnation` },
         { property: "og:description", content: d },
         { property: "og:type", content: "product" },
         { name: "twitter:card", content: "summary_large_image" },
@@ -845,7 +845,7 @@ const selectedLabels = activePrintOptions.filter((o) => o.id !== "none" && selec
       <div className="min-w-0 space-y-5">
         {/* Name, rating, description */}
         <motion.section {...fadeUp(0.05)}>
-          <p className="eyebrow flex items-center gap-2 text-premium"><span className="h-px w-8 bg-premium" /> {cat ? `${cat.name} · ${getSubName(cat.slug, p.subCategory)}` : "Incartion Exclusive"}</p>
+          <p className="eyebrow flex items-center gap-2 text-premium"><span className="h-px w-8 bg-premium" /> {cat ? `${cat.name} · ${getSubName(cat.slug, p.subCategory)}` : "Incarnation Exclusive"}</p>
           <h1 className="mt-2 text-2xl font-black leading-tight sm:text-3xl">{p.name}</h1>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <a href="#reviews" className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700">
